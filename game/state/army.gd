@@ -864,7 +864,7 @@ static func same_formation(spell_id: int, form: int) -> bool:
 	return spell_id == 21 + form
 
 
-func apply_formation(k: int) -> String:
+func formation_notice(k: int) -> String:
 	# 原卡 $B620 提示后关闭菜单。这里保留光标，连按确认不能再次扣点。
 	if same_formation(k, state.form):
 		return "已经是" + formation()
@@ -876,6 +876,13 @@ func apply_formation(k: int) -> String:
 		return "当前队伍不能布阵"
 	if available() < spell(k).cost:
 		return "谋略值不足"
+	return ""
+
+
+func apply_formation(k: int) -> String:
+	var notice := formation_notice(k)
+	if notice:
+		return notice
 	state.spent += spell(k).cost
 	state.form = k - 21
 	return "已布下" + formation()

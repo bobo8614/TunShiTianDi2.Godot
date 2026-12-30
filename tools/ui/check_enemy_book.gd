@@ -164,6 +164,12 @@ func run():
 	key(KEY_Z)
 	check(field.current.id == "enemy_detail", "details")
 	await snap("details")
+	key(KEY_Z)
+	check(field.current.id == "enemy_detail" and field.current.extra.art_page == 1, "next look")
+	key(KEY_Z)
+	check(field.current.extra.art_page == 2, "show skills after both Guan Yu looks")
+	key(KEY_Z)
+	check(field.current.extra.art_page == 0, "back to action frames")
 	key(KEY_RIGHT)
 	key(KEY_X)
 	check(field.current.id == "enemy_book" and field.current.pos == 2, "remember selection")
@@ -234,6 +240,19 @@ func run():
 	check(complete.filter(func(u): return u.side == 0).size() == 44, "all allies")
 	check(complete.filter(func(u): return u.has("defeated")).size() == 16, "merged victories")
 	check(complete.map(func(u): return party.who(u.id)).count("黄忠") == 1, "Huang Zhong one slot")
+	var gallery := preload("res://game/ui/book_gallery.gd")
+	var paired := 0
+	for officer in complete:
+		var drops: Dictionary = gallery.drops(party, officer)
+		if officer.side or officer.has("defeated"):
+			check(not drops.is_empty() and drops.size() <= 6, "enemy base drops")
+		else:
+			check(drops.is_empty(), "no dummy drops for a party-only entry")
+		var looks: Array = gallery.styles(officer)
+		check(looks.front().id == officer.id, "default appearance")
+		paired += looks.size() - 1
+	check(paired == 20 and gallery.ZOOM == 4, "distinct appearances and common scale")
+
 	home_book()
 	key(KEY_LEFT)
 	check(field.current.pos == 200, "last slot")

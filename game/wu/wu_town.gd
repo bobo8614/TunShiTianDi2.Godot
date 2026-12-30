@@ -489,7 +489,7 @@ func market(id: int):
 			wu.quote("补网人｜送水人和掌灯人都见过异象。问一个便知。")
 		return
 	var bit: int = {210: 1, 212: 2}.get(id, 0)
-	if bit and (progress.clues & bit) == 0:
+	if bit and not progress.has("07B") and (progress.clues & bit) == 0:
 		progress.clues |= bit
 		var row: Array = wu.chapter("07A").points.filter(func(p): return p.actor == id)
 		wu.speak(

@@ -102,8 +102,10 @@ func open(ui, requested := 0):
 	if requested:
 		preferred = requested
 	item = preferred if preferred in sheets else sheets[0]
-	tiles = preload("res://assets/maps/tiles/00.png")
-	tiles.convert(Image.FORMAT_RGB8)
+	# 卷轴只显示平面图。共用图集的透明度还要给城楼、关隘和村庄做立面。
+	if tiles == null:
+		tiles = preload("res://assets/maps/tiles/00.png").duplicate() as Image
+		tiles.convert(Image.FORMAT_RGB8)
 	player = ui.army.sheet(ui.army.leader()).flat
 	marked = ui.s.flags.get("tomb_mark", false)
 	ui.go("march_map", ui.army.item(item).name, [], Callable())

@@ -183,7 +183,7 @@ func fit():
 
 func scene_for(entry: Dictionary, fight) -> int:
 	# 救主三战使用独立编组。新野城内、长坂桥头不随九格搜索到的树木和河水换景。
-	# 仅决定远景，近水、近林和阵形仍读实际地形。
+	# 仅决定远景，水火、木石计和阵形仍读实际地形。
 	match fight.fixed:
 		Changban.WEST, Changban.EAST:
 			return CITY
@@ -366,7 +366,9 @@ func place(
 	attacker := false,
 	fallen_id := -1,
 	turned := false,
-	apparition := false
+	apparition := false,
+	control := 0,
+	reflecting := false
 ):
 	var card := units[slot]
 	if weather.visible:
@@ -389,6 +391,11 @@ func place(
 			mat.set_shader_parameter("attack_sheet", sheet.poses)
 		if cell.x >= 0:
 			cell = Vector2i(96 if fallen_id >= 0 else cell.x % 144, 0)
+	if mat.get_shader_parameter("reflecting") != reflecting:
+		mat.set_shader_parameter("reflecting", reflecting)
+	var tone := 1 if control == 38 else (2 if control == 39 else 0)
+	if mat.get_shader_parameter("control_tone") != tone:
+		mat.set_shader_parameter("control_tone", tone)
 	if mat.get_shader_parameter("apparition") != apparition:
 		mat.set_shader_parameter("apparition", apparition)
 	var raised := cell.x >= 0

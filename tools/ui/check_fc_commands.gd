@@ -26,20 +26,28 @@ func menus():
 		choose(tab)
 		var seen := []
 		var expected: Array = b.tactics().filter(func(k): return k >= 21 and k <= 30 if tab == 4 else k >= 31)
-		for page in ceili(expected.size() / 5.):
-			check(field.current.title == top[tab] and field.current.rows.size() == 6, "slot count")
-			seen.append_array(field.current.extra.spells.filter(func(k): return k > 0))
-			if not page:
+		check(field.current.title == top[tab] and field.current.rows.size() == expected.size(), "book size")
+		check("下一页" not in field.current.rows and field.list_page_size() == 6, "six real cells")
+		for first in range(0, expected.size(), 6):
+			check(field.current.pos == first, "direct page " + str(first))
+			seen.append_array(field.current.extra.spells.slice(first, first + 6))
+			if not first:
 				await snap("formations" if tab == 4 else "tactics")
-			choose(5)
-		check(seen == expected and field.current.extra.spells[0] == expected[0], "pages wrap " + str(tab))
+			for row in ceili(mini(6, expected.size() - first) / 2.):
+				key(KEY_DOWN)
+		check(seen == expected and field.current.pos == 0, "pages wrap " + str(tab))
+		key(KEY_UP)
+		check(field.current.pos == (expected.size() - 1) / 2 * 2, "up to final row")
+		key(KEY_DOWN)
+		check(field.current.pos == 0 and b.plans.is_empty(), "paging must not cast")
 		key(KEY_X)
 		check(field.current.id == "battle" and b.plans.is_empty(), "cancel book")
 	choose(0)
 	choose(0)
 	choose(2)
 	choose(4)
-	choose(5)
+	for row in 3:
+		key(KEY_DOWN)
 	choose(field.current.extra.spells.find(30))
 	check(field.current.id == "target", "gate")
 	key(KEY_X)
@@ -119,8 +127,6 @@ func repeated_formations():
 		var before: Dictionary = b.buffs[0].duplicate()
 		choose(2)
 		choose(4)
-		if k >= 26:
-			choose(5)
 		var slot: int = field.current.extra.spells.find(k)
 		check(slot >= 0, "formation stays in its original slot " + str(k))
 		if slot < 0:

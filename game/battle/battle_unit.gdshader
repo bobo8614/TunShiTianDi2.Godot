@@ -7,6 +7,8 @@ uniform sampler2D silhouette : filter_linear, repeat_disable;
 uniform float fire_light = 0.;
 uniform float wind_light = 0.;
 uniform bool apparition = false;
+uniform int control_tone = 0;
+uniform bool reflecting = false;
 uniform float facing;
 uniform int pose;
 uniform sampler2D attack_sheet : source_color, filter_nearest, repeat_disable;
@@ -71,6 +73,26 @@ void fragment() {
 		ink.rgb*=mix(vec3(1.),vec3(1.07,.91,.84),fire_light);
 		ink.rgb+=vec3(.38,.18,.048)*rim*fire_light;
 		ink.rgb+=vec3(.08,.20,.29)*rim*wind_light;
+	}
+	// 仅映射原像素的颜色，保持原素材透明度、暗色描边和受光层次。
+	if (control_tone != 0 && ink.a > 0.) {
+		float value = sqrt(dot(ink.rgb*ink.rgb, vec3(.29, .54, .17)));
+		if (control_tone == 1) {
+			vec3 red = mix(vec3(.18,.025,.065),vec3(.97,.155,.105),smoothstep(.13,.68,value));
+			red = mix(red,vec3(1.,.83,.66),smoothstep(.63,.97,value));
+			ink.rgb = mix(ink.rgb,red,.85*smoothstep(.14,.33,value));
+		} else {
+			ink.rgb = vec3(.91,.97,1.0) * (value*.73+.025);
+		}
+	}
+	// 策返只给原画已有的描边和亮面换色，不改变轮廓或动作。
+	if (reflecting && ink.a > 0.) {
+		if (swing_outline.a > .5 && distance(ink.rgb, swing_outline.rgb) < .012) {
+			ink.rgb = vec3(1., .74, .15);
+		} else {
+			float lightness = max(ink.r, max(ink.g, ink.b));
+			ink.rgb = mix(ink.rgb, vec3(1., .86, .33), .44 * smoothstep(.38, .93, lightness));
+		}
 	}
 	if(apparition) ink.a*=.68;
 	COLOR=ink;

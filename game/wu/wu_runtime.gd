@@ -1,5 +1,6 @@
 extends RefCounted
 ## 灭魏后的江东故事。队伍、钱粮、地图栈、随机数和存读档完全沿用主游戏。
+const Peace = preload("res://game/wu/wu_peace.gd")
 const Stage = preload("res://game/wu/wu_stages.gd")
 const Cast = preload("res://game/wu/wu_cast.gd")
 const Army = preload("res://game/state/army.gd")
@@ -26,6 +27,10 @@ var unlocked: bool:
 var active: bool:
 	get:
 		return field != null and field.s.get("flags", {}).has("wu")
+# 复用原有复命标记，旧通关记录也能直接重游。
+var roaming: bool:
+	get:
+		return active and progress.has("06") and progress.has("reported")
 var between: bool:
 	get:
 		return active and progress.has("07A") and not progress.has("07B")
@@ -109,18 +114,16 @@ func talk(slot: int) -> bool:
 			_invitation()
 			return true
 		return false
+	if roaming:
+		var line := Peace.visit(self, code, slot)
+		if line:
+			quote(line)
+			return true
 	if code == "9A" and slot in [476, 477, 478]:
 		_palace_guard(slot)
 		return true
 	if code == "9A" and slot == 475:
-		if progress.has("reported"):
-			if not progress.has("family"):
-				quote("刘备｜南郡那位老人，见到家里人了吗？")
-			elif not progress.has("07B"):
-				quote("刘备｜柴桑还旱着，劳你去看看西市的百姓。")
-			else:
-				quote("刘备｜船回了渡口，田里有了人。这回，咱们可以歇歇了。")
-		elif progress.has("06"):
+		if progress.has("06"):
 			ask("向陛下复命？", report_home, func(): quote("刘备｜沿江的事还没办完，就再去看看吧。"))
 		else:
 			quote("刘备｜把人救回来。若能让两军收刀，那就更好了。")
@@ -165,6 +168,11 @@ func report_home():
 
 
 func objective() -> String:
+	if roaming:
+		var optional: String = quests.hint(ui.campaign.code)
+		if optional.is_empty():
+			optional = town.hint(ui.campaign.code)
+		return ("故地重游" if optional.is_empty() else optional) + " · 天下太平"
 	var local: String = quests.hint(ui.campaign.code)
 	if local.is_empty():
 		local = town.hint(ui.campaign.code)

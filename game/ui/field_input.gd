@@ -170,7 +170,7 @@ static func _move_grid(field, key: int) -> void:
 	var rows: int = (page.rows.size() + 1) / 2
 	for step in range(1, rows):
 		var next := wrapi(cell / 2 + direction * step, 0, rows) * 2 + (cell & 1)
-		# 计策的残页只有右下角有翻页键，同一行有内容时允许换列。
+		# 末行只有左格时，按下从右列落到该格，不选中空位。
 		if (page.id == "spell" or field.fight.duel()) and not grid_enabled(field, page, next):
 			next ^= 1
 		if grid_enabled(field, page, next):

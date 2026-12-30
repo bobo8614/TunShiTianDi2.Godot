@@ -125,6 +125,16 @@ func talk(id: int) -> bool:
 		return true
 	if code in SERVICES:
 		return _service(id)
+	# 通用柜台、原有礼物和可招募人物优先。各地只替换战后仍指向旧任务的复谈。
+	if wu.roaming and not actor.data.counter:
+		var memory: String = wu.Peace.STREET.get(code, {}).get(id, "")
+		if memory:
+			if "｜" in memory:
+				wu.quote(memory)
+			else:
+				ui.talking = -1
+				ui.open_pages(memory)
+			return true
 	var line: String = cast.postwar.get(code, {}).get(str(id), "")
 	if line.is_empty():
 		return false

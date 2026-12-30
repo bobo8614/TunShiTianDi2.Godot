@@ -32,7 +32,10 @@ func enter(mode: int):
 	ticks = 0.
 	cursor = 0
 	if mode == ui.Mode.MENU:
+		petal_time = 0.
 		set_rows(field.records.has_saves())
+	elif petals and mode != ui.Mode.ATTRACT:
+		petals.hide()
 	modulate = Color.WHITE
 	visible = mode in [ui.Mode.MENU, ui.Mode.ATTRACT, ui.Mode.PROLOGUE]
 	if visible:
@@ -87,6 +90,8 @@ func advance(dt: float):
 		host.bgm.audition(HOME_TRACK)
 	match ui.mode:
 		ui.Mode.ATTRACT:
+			if petals and ticks >= FADE_TICKS:
+				petals.hide()
 			if ticks >= Roll.DURATION:
 				finish_roll()
 				return
@@ -94,7 +99,7 @@ func advance(dt: float):
 			var light := fade_alpha()
 			modulate = Color(light, light, light) if ticks < FADE_TICKS else Color(1., 1., 1., light)
 		ui.Mode.MENU:
-			pass
+			petal_time += dt
 		ui.Mode.PROLOGUE:
 			opening.advance(dt, ui.confirm_held())
 		_:

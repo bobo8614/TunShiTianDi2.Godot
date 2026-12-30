@@ -130,6 +130,7 @@ func _initialize() -> void:
 		theme.default_font = chinese.system_font()
 	ink.setup_icons()
 	set_rows(Paths.has_saves(Paths.records()))
+	petals.hide()
 	_setup_input()
 	_warmup = load("res://game/rendering/field_warmup.gd").new()
 	add_child(_warmup)
@@ -232,11 +233,13 @@ func _choose(action: Action) -> void:
 		Action.BACK:
 			sfx.play(Effects.CURSOR)
 			bgm.stop()
+			petals.hide()
 			phase = Phase.INTRO
 			art.start()
 		Action.SELECT:
 			sfx.play(Effects.CONFIRM)
 			if rows[cursor] == "开始游戏":
+				petals.hide()
 				phase = Phase.PROLOGUE
 				opening = Prologue.new()
 				opening.start(self, _config.get_value("ui", "instant_text", false), _opening_finished)
@@ -257,6 +260,8 @@ func _opening_finished() -> void:
 func _show_menu() -> void:
 	_publisher = null
 	phase = Phase.MENU
+	petals.show()
+	petal_time = 0.
 	cursor = 0
 	ticks = 0.
 	art.hide()
@@ -291,6 +296,8 @@ func _process(dt: float) -> void:
 			_show_menu()
 		return
 	ticks += dt * 60.
+	if phase == Phase.MENU:
+		petal_time += dt
 	# 只有读完最后一页并播完转场，才可以在主场景就绪时直接进入大殿。
 	if phase == Phase.PROLOGUE and not _opening_done:
 		opening.advance(dt, DialogueHold.pressed(touch, _keys, _pad))
@@ -338,6 +345,7 @@ func _enter_game() -> void:
 		var selected: int = menu.rows.find(rows[cursor])
 		menu.cursor = maxi(0, selected)
 		menu.ticks = ticks
+		menu.petal_time = petal_time
 		if selected >= 0:
 			menu.apply_menu_action(_pending, false)
 	$CrtLayer.hide()
@@ -347,15 +355,14 @@ func _enter_game() -> void:
 
 
 func _draw() -> void:
-	draw_rect(get_global_transform().affine_inverse() * get_viewport_rect(), Color.BLACK)
+	if phase != Phase.MENU:
+		draw_rect(get_global_transform().affine_inverse() * get_viewport_rect(), Color.BLACK)
 	if _publisher:
 		# 直接绘制日版完整的 256×240 帧，和题字共用整数倍率，只对整张图做淡入淡出。
 		var extent := _publisher.get_size() * art.scale
 		var rect := Rect2(((get_viewport_rect().size - extent) * .5).round(), extent)
 		var alpha := Fade.blackout(_publisher_ticks, 0., PUBLISHER_FULL, PUBLISHER_DIM, PUBLISHER_DARK)
-		draw_texture_rect(
-			_publisher, get_global_transform().affine_inverse() * rect, false, Color(1., 1., 1., alpha)
-		)
+		draw_texture_rect(_publisher, get_global_transform().affine_inverse() * rect, false, Color(1., 1., 1., alpha))
 	elif phase == Phase.MENU:
 		paint_menu(art, cursor, _pending in [Action.SELECT, Action.LOAD])
 

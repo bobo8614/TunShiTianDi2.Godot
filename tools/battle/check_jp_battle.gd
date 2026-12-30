@@ -38,7 +38,7 @@ func run():
 	check(50 in b.tactics() and not 49 in b.tactics() and not 51 in b.tactics(), "battle smoke")
 	field.combat_command(2)
 	choose(4)
-	choose(5)
+	key(KEY_PAGEDOWN)
 	var index: int = field.current.extra.spells.find(30)
 	check(index >= 0, "learned bagua")
 	if index >= 0:

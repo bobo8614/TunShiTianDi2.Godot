@@ -1,4 +1,5 @@
 extends "res://game/battle/battle_paint.gd"
+const Gallery = preload("res://game/ui/book_gallery.gd")
 const Layout = preload("res://game/ui/view_layout.gd")
 ## 行军页与一代的 1920×1080 设计坐标等比，二代无兵粮，资源栏只显示实际数值。
 const RIGHT := Rect2(982, 60, 198, 373)
@@ -53,6 +54,8 @@ func page_width(control, view: Vector2) -> float:
 	if view.x > view.y * 1.6:
 		return Layout.DESIGN.x
 	var page: Dictionary = control.current
+	if page.extra.has("march_spell"):
+		return 1120.
 	if (
 		control.pages[0].id == "root"
 		and (
@@ -119,6 +122,9 @@ func render(control):
 	if ui.counter_list():
 		counter_list()
 		return
+	if p.extra.has("march_spell"):
+		Guide.march_target(self, p.extra.march_spell)
+		return
 	if p.id == "march_map":
 		ui.march_map.draw(ui, self)
 		return
@@ -158,6 +164,8 @@ func render(control):
 	elif p.id in ["packs", "bag", "item", "pass_item", "item_count", "fit_item", "treasure_slot"]:
 		inventory()
 		return
+	elif p.id == "magic" and p.extra.spells[p.pos] in range(21,31):
+		Guide.march_menu(self)
 	elif p.id in ["equip", "wear", "magic"]:
 		commands()
 		if p.id in ["equip", "wear"]:
@@ -451,9 +459,9 @@ func enemy_book() -> void:
 		return
 	_draw_book_header(unit)
 	_draw_book_stats(unit)
-	_draw_book_skills(unit)
+	Gallery.summary(self, unit)
 	line(466, 594, 687)
-	var reply := "确认查看详情"
+	var reply := "确认看动作与掉落"
 	text(466, 627, 687, ("上下选择　　左右翻页　　" if total > 1 else "上下选择　　") + reply, 25, DIM, 1)
 
 
@@ -509,8 +517,8 @@ func _draw_book_header(unit: Dictionary) -> void:
 		else:
 			text(774, 173, 379, unit.level, 26, WHITE, 2)
 	elif unit.has("wu_id"):
-		text(644, 173, 128, "兵器", 24, DIM)
-		text(774, 173, 379, army.item(unit.gear[0]).name, 26, WHITE, 2)
+		text(644, 173, 128, "战役", 24, DIM)
+		text(774, 173, 379, "伐吴", 26, WHITE, 2)
 	else:
 		text(913, 119, 240, "战胜 %d 次" % unit.wins, 26, DIM, 2)
 		text(644, 173, 128, "最近战胜", 24, DIM)
@@ -530,35 +538,6 @@ func _draw_book_stats(unit: Dictionary) -> void:
 		ui.draw_rect(Rect2(x + 144, y - 6, 180, 12), RULE)
 		ui.draw_rect(Rect2(x + 144, y - 6, 180 * minf(value / 255., 1.), 12), Color("e7a24a"))
 	line(466, 445, 687)
-
-
-func _draw_book_skills(unit: Dictionary) -> void:
-	# 东征记录跨战役汇总，保留全部计策。主线按装备与战绩展示最近一战。
-	if unit.has("wu_id"):
-		if unit.skills.is_empty():
-			text(466, 521, 687, "未习得计策", 25, DIM, 1)
-		for i in unit.skills.size():
-			text(466 + (i % 4) * 171, 492 + (i / 4) * 54, 170, army.spell(unit.skills[i]).name, 25, WHITE, 1)
-		return
-	var raw: Dictionary = army.officer(unit.id)
-	text(466, 487, 68, "武器", 26, DIM)
-	text(542, 487, 175, army.item(unit.gear[0]).name if unit.gear[0] else "无", 27)
-	text(748, 487, 68, "地形", 26, DIM)
-	text(828, 487, 100, BOOK_TERRAIN[raw.terrain], 27)
-	text(953, 487, 68, "会心", 26, DIM)
-	text(1030, 487, 123, critical_text(unit.id, unit), 27, WHITE, 2)
-	var arts := PackedStringArray()
-	for spell_id in unit.skills if unit.side == 0 else raw.enemyMagic:
-		if spell_id <= 0 or spell_id > 52:
-			continue
-		var spell_name: String = army.spell(spell_id).name
-		if spell_name not in arts:
-			arts.append(spell_name)
-	text(466, 548, 128, "计策阵法", 25, DIM)
-	var summary := " ".join(arts) if arts.size() else "无"
-	if arts.size() > 5:
-		summary = " ".join(arts.slice(0, 4)) + " 等%d项" % arts.size()
-	text(608, 548, 545, summary, 26)
 
 
 # 显示下一次物理攻击命中后的会心概率。图鉴使用所展示的装备，不能读取上一战的阵法。
@@ -637,12 +616,18 @@ func detail(id: int, unit := {}):
 	var archived: bool = collected and not enemy and unit.status in ["离队", "阵亡", "收录"]
 	text(100, 235, 136, "兵力上限" if archived else "兵力", 26, DIM)
 	text(215, 235, 179, str(maximum) if archived else "%d/%d" % [hp, maximum], 26, WHITE, 2)
-	text(100, 280, 155, "武器类型", 26, DIM)
-	text(265, 280, 129, army.WEAPONS[raw.weapon], 26, WHITE, 2)
-	text(100, 325, 100, "地形", 26, DIM)
-	text(174, 325, 50, ["平", "山", "林", "水", "--"][raw.terrain], 26)
-	text(230, 325, 64, "会心", 26, DIM)
-	text(296, 325, 98, critical_text(id, stats), 24, WHITE, 2)
+	if collected:
+		text(100, 280, 96, "地形", 26, DIM)
+		text(207, 280, 187, BOOK_TERRAIN[raw.terrain], 26, WHITE, 2)
+		text(100, 325, 96, "会心", 26, DIM)
+		text(207, 325, 187, critical_text(id, stats), 26, WHITE, 2)
+	else:
+		text(100, 280, 155, "武器类型", 26, DIM)
+		text(265, 280, 129, army.WEAPONS[raw.weapon], 26, WHITE, 2)
+		text(100, 325, 100, "地形", 26, DIM)
+		text(174, 325, 50, ["平", "山", "林", "水", "--"][raw.terrain], 26)
+		text(230, 325, 64, "会心", 26, DIM)
+		text(296, 325, 98, critical_text(id, stats), 24, WHITE, 2)
 	var sp: int = unit.sp if enemy or collected else 1 + stats.iq * s.tp / 256
 	var values := detail_values(stats, sp, p.id == "inspect")
 	for i in values.size():
@@ -651,22 +636,17 @@ func detail(id: int, unit := {}):
 		text(514, y, 65, values[i], 26, WHITE, 2)
 		ui.draw_rect(Rect2(596, page_y(y) - 8, 195, 16), Color("4e4b4b"))
 		ui.draw_rect(Rect2(596, page_y(y) - 8, 195 * minf(1., values[i] / 255.), 16), Color("e7a24a"))
-	_detail_gear(id, unit, enemy, collected)
-	_detail_skills(id, unit, raw, enemy, collected)
+	if collected:
+		Gallery.detail(self, unit, raw)
+	else:
+		_detail_gear(id, unit, enemy)
+		_detail_skills(id, unit, raw, enemy, false)
 	row_spacing = 1.
 
 
-func _detail_gear(id: int, unit: Dictionary, enemy: bool, collected: bool) -> void:
-	var gear_title := "当前装备"
-	if collected:
-		if enemy:
-			gear_title = "交战装备"
-		elif unit.get("shared", false):
-			gear_title = "留存装备"
-		elif unit.status in ["离队", "阵亡"]:
-			gear_title = "离队装备"
-	text(845, 76, 335, gear_title, 28, GOLD, 1)
-	var slots: Array = unit.gear if enemy or collected else army.gear(id)
+func _detail_gear(id: int, unit: Dictionary, enemy: bool) -> void:
+	text(845, 76, 335, "当前装备", 28, GOLD, 1)
+	var slots: Array = unit.gear if enemy else army.gear(id)
 	# 长坂坡临时借用的枪只存在于战斗单位上。
 	if not enemy and p.id == "inspect":
 		slots[0] = unit.weaponId
@@ -1196,7 +1176,7 @@ func magic():
 		hint = (
 			"无需重复布阵"
 			if Army.same_formation(list[p.pos], s.form)
-			else spell_hint(list[p.pos], army.stats(s.advisor))
+			else Guide.march_hint(self, list[p.pos])
 		)
 	text(
 		135,

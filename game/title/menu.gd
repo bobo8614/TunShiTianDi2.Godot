@@ -6,11 +6,22 @@ const HOME_TRACK := 0x00  # 武将介绍。启动页、主菜单和待机列传�
 enum Action { NONE, MOVE, SELECT, BACK, LOAD, BOOK }
 var ink := preload("res://game/ui/interface_skin.gd").new()
 var ticks := 0.
+var petals: Node2D
+var petal_time := 0.:
+	set(value):
+		petal_time = value
+		if petals:
+			petals.seconds = value
+			petals.queue_redraw()
 var cursor := 0
 var rows: Array[String] = []
 
 
 func set_rows(with_saves: bool) -> void:
+	if not petals:
+		petals = preload("res://game/title/title_petals.gd").new()
+		add_child(petals)
+	petals.show()
 	rows = ["开始游戏", "读取记录", "图鉴", "设置"]
 	if with_saves:
 		rows.insert(2, "删除存档")

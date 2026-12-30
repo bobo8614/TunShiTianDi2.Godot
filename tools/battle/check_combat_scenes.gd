@@ -142,6 +142,24 @@ func revealing(label: String):
 		var cmd: Dictionary = b.choice("item" if v.item else "spell", target, v.item if v.item else v.spell)
 		cmd.prepaid = true
 		b.queue = [{"unit": actor, "cmd": cmd}]
+	# 玩家重选本阵不应扣点或重播。将同一组原卡指令换边，逐帧核对敌方出招和十个阵位。
+	if v.kind == "form" and v.caster < 5 and Army.same_formation(v.spell, v.forms[0]):
+		var old: Dictionary = b.buffs[0].duplicate(true)
+		var spent: int = army.state.spent
+		check(ui.play_action() and b.playback.ticks == 0 and b.buffs[0] == old, "no recast " + label)
+		check(b.inputs == v.rng and army.state.spent == spent, "no repeat cost or roll " + label)
+		var enemy := v.duplicate(true)
+		enemy.forms.reverse()
+		enemy.until.reverse()
+		enemy.hp = v.hp.slice(5) + v.hp.slice(0, 5)
+		enemy.initial.reverse()
+		enemy.caster += 5
+		enemy.target += 5
+		for visible in enemy.shown:
+			visible[1] = ((visible[1] & 31) << 5) | ((visible[1] >> 5) & 31)
+		observed[label + "-mirror"] = enemy
+		await revealing(label + "-mirror")
+		return
 	check(ui.play_action() and absi(b.playback.ticks - v.ticks) <= 1, "veil start " + label)
 	var segment := 0
 	for t in range(mini(v.ticks, b.playback.ticks)):

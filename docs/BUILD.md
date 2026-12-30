@@ -82,10 +82,10 @@ godot --path . --rendering-driver opengl3_angle --script res://tools/ui/check_ha
 
 ## Windows x64
 
-在 Godot 的“项目 → 导出”中选择 `Windows 1.0.6` 即可生成程序和同名 PCK。从命令行导出前，请先创建 `build/` 目录。
+在 Godot 的“项目 → 导出”中选择 `Windows 1.1.1` 即可生成程序和同名 PCK。从命令行导出前，请先创建 `build/` 目录。
 
 ```sh
-godot --headless --path . --export-release "Windows 1.0.6" build/game.exe
+godot --headless --path . --export-release "Windows 1.1.1" build/game.exe
 ```
 
 要生成附带说明和许可文件的压缩包，使用 Python 3.11 或更高版本运行打包脚本。
@@ -115,3 +115,7 @@ python tools/build_windows.py --godot godot
 ## 文件校验
 
 发布页为每个安装包附有同名 `.sha256` 文件。Windows 可用 `Get-FileHash -Algorithm SHA256 文件名`，Linux 可在下载目录使用 `sha256sum -c 文件名.sha256`。核对结果与对应文件第一列的 64 位十六进制值。
+
+## 行军与战斗界面回归
+
+运行 `godot --headless --path . --script res://tools/ui/check_strategy_ui.gd` 核对连续回复、招魂、施计成功率、策返与群体落空。真实菜单按键在独立测试目录中执行。

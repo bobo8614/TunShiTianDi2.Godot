@@ -1,4 +1,6 @@
 extends "res://game/ui/interface_skin.gd"
+const Guide = preload("res://game/battle/strategy_guide.gd")
+const Feedback = preload("res://game/battle/battle_feedback.gd")
 const Rift = preload("res://game/story/time_rift.gd")
 ## 沿用一代 BattleView 坐标。原来 256×240 的中心在 (640,360)，宽屏左右对称展开。
 const SCALE_STEPS = [10, 40, 100, 200, 300, 400]
@@ -19,29 +21,10 @@ const ALL_TARGETS := Rect2(1125, DOCK_Y, 135, 75)
 const PORTRAIT_SIZE := 156.
 const REPORT_STEP := 38.
 const DAMAGE_INK := Color("ff5252")
+const TAUNT_INK := Color("ff9166")
+const WARD_INK := Color("87e9ff")
+const REFLECT_INK := Color("ffdf75")
 const RECOVERY_INK := Color("53ed82")
-const SPELL_HINTS := {
-	31: "减轻我军受到的计策伤害",
-	32: "免受敌军普通攻击",
-	33: "抵御敌方计策",
-	34: "解除计策影响",
-	35: "使敌将败退",
-	36: "令敌将暂时无法行动",
-	37: "扰乱敌军",
-	38: "使敌将叛离",
-	39: "阻止敌将行动",
-	41: "该武将失去城防加成",
-	42: "敌军全体失去城防加成",
-	43: "从野战中撤退",
-	44: "降低敌方谋略值",
-	46: "反弹敌方计策",
-	47: "削减敌将兵力",
-	48: "解除敌方阵型",
-	49: "抵御毒地",
-	50: "提高我军回避率",
-	51: "返回野外入口",
-	52: "复活一位武将，恢复 400 兵力"
-}
 const DialogueMetrics = preload("res://game/ui/dialogue_metrics.gd")
 const TextSpeed = preload("res://game/ui/text_speed.gd")
 const TermInk = preload("res://game/ui/term_ink.gd")
@@ -219,7 +202,10 @@ func _draw_side(view: BattleFrame, side: int, chosen: Dictionary, target: Dictio
 	if view.action and enemy and p.extra.has("ambush"):
 		advance_row = clampf((ui.ambush_tick() - p.extra.ambush[1]) / 12., 0., 1.)
 	var show_side: bool = combat.playback.shown(side, combat.buffs[side].form, view.event_tick)
-	var above_end := 0
+	var feedback = combat.playback.feedback
+	var show_status: bool = not view.scene and p.id not in ["result", "battle_text", "inn_battle"]
+	if show_status:
+		_draw_army_status(view, side)
 	# 出招、阴影、计策和触点均使用本排的脚点。
 	var extra: int = stage.head_extra
 	for unit in combat.sides[side]:
@@ -237,6 +223,9 @@ func _draw_side(view: BattleFrame, side: int, chosen: Dictionary, target: Dictio
 			or (view.action and view.advance > .55 and combat.changes.get(slot, 0) > 0)
 		):
 			x = footing
+		# 身体中心取未抖动的脚点，伤害、回复和未命中均从同一位置弹出。
+		var center := x + 24
+		var middle: int = y + 24 - extra / 2
 		if view.action and combat.cue == 0x25 and is_same(unit, combat.victim):
 			swing.position = Vector2(x + 24, y)
 			swing.hit_frame(false, mini(13, int((1. - view.advance) * 14.)), enemy)
@@ -257,22 +246,23 @@ func _draw_side(view: BattleFrame, side: int, chosen: Dictionary, target: Dictio
 			elif view.advance > .55:
 				hp -= delta
 			if (struck and delta != 0) or (not struck and view.advance < .55):
-				# 数字锚在受击者上方，不随伤兵的横向抖动来回跳。
-				var center: int = x + 24 - (swing.recoil * 3 if struck else 0)
 				if not struck and combat.playback.spell_impact < 0 and delta < 0 and view.advance > .24:
 					x -= direction * 6
 				var progress: float = swing.number_progress if struck else 1. - view.advance / .55
 				if not struck and combat.playback.scripted and combat.playback.change_at >= 0:
 					progress = (view.event_tick - combat.playback.change_at) / 30.
-				_draw_damage_number(
-					center, y - extra, delta, progress, enemy, above_end if unit.slot > 0 else -1
-				)
+				_draw_damage_number(center, middle, delta, progress)
+		if view.action and show_side:
+			_draw_notices(view, combat, slot, center, middle, attacker)
 		var standing: bool = (
 			hp > 0
 			or unit.get("zero_active", false)
 			or (struck and swing.pending_hit and combat.changes.get(slot, 1) == 0)
 		)
-		above_end = _draw_unit_status(view, unit, y, hp, enemy, standing, is_same(unit, target))
+		var status: Dictionary = {}
+		if standing and show_status:
+			status = feedback.shown(unit, slot, view.event_tick, combat.playback.change_at)
+		_draw_unit_status(view, unit, y, hp, enemy, standing, is_same(unit, target), status)
 		# 以画面已结算的兵力驱动姿势。连击的最后一击落下才倒地，复活同样跟随读数。
 		# 记录倒地时的脚点，排除瞬时受击抖动。退出总攻、变阵和选中复活目标均不挪动。
 		if not standing:
@@ -286,15 +276,20 @@ func _draw_side(view: BattleFrame, side: int, chosen: Dictionary, target: Dictio
 		if show_side:
 			view.occupied |= 1 << slot
 		var cheering: bool = victory_pose >= 0 and hp > 0
+		var control := Feedback.control_pose(status)
+		var pose := 4 if control in [36, 39] else 4 + view.tick
+		var turned: bool = control in [37, 38] or (view.scene and siege.turned(slot))
 		stage.place(
 			slot,
 			_unit_sheet(unit),
 			Vector2(x + 24, y + 48),
-			victory_pose if cheering else 4 + view.tick,
+			victory_pose if cheering else pose,
 			attacker,
 			-1 if standing else unit.id,
-			not enemy if cheering else (view.scene and siege.turned(slot)),
-			unit.get("wu_shadow", false)
+			not enemy if cheering else turned,
+			unit.get("wu_shadow", false),
+			control,
+			status.has(46)
 		)
 		if p.id == "target":
 			_draw_target_marker(unit, target, side, x, y, standing)
@@ -387,40 +382,77 @@ static func number_height(delta: int, progress: float) -> float:
 	return 9. + peak * 4. * flight * (1. - flight)
 
 
-func _draw_damage_number(x: int, y: int, delta: int, progress: float, enemy: bool, above_end: int) -> void:
+func _draw_notices(view: BattleFrame, combat, slot: int, center: int, middle: int, attacker: bool):
+	var play = combat.playback
+	for event in play.feedback.notices:
+		if event.covers(slot, view.event_tick):
+			_draw_damage_number(center, middle, 0, event.progress(view.event_tick), event.label)
+			return
+	if attacker and combat.cue == 0x24 and combat.actor.get("guard", false):
+		_draw_damage_number(center, middle, 0, 1. - view.advance, "防御")
+	elif play.miss_slots:
+		var swing = ui.ui.battlefield.strike
+		var miss: float = play.miss_progress(slot, view.event_tick, swing.missed, swing.number_progress)
+		if miss >= 0.:
+			_draw_damage_number(center, middle, 0, miss, "未命中")
+
+
+func _draw_damage_number(x: int, middle: int, delta: int, progress: float, notice := "") -> void:
 	if progress > 1.:
 		return
-	var number := ("+" if delta > 0 else "") + str(absi(delta))
-	if above_end >= 0:
-		# 两侧都从外沿起算。按实际显示的上一排兵力条避让，群体扣兵时不会压住刻度。
-		var half := 8 * number.length() + 3
-		var shoulder: int = (
-			(1280 - x if enemy else x) + maxi(48, 26 + half) + ui.ui.battlefield.head_extra / 2
-		)
-		var inset := maxi(shoulder, above_end + 8 + half)
-		x = 1280 - inset if enemy else inset
-		y += 22
-	var height := y - number_height(delta, progress)
+	var number := notice if notice else ("+" if delta > 0 else "") + str(absi(delta))
+	# 保留原字号和描边，只收短上下行程，避免盖住上一排的兵力条。
+	var height := middle + (18. - number_height(-1 if notice else delta, progress)) * .5
 	var number_ink := RECOVERY_INK if delta > 0 else (DAMAGE_INK if delta < 0 else WHITE)
+	if notice in ["防御", "免击", "免策", "减策", "八卦", "烟遁"]:
+		number_ink = WARD_INK
+	elif notice in ["嘲骂", "伪退", "心乱", "离间", "疑心", "叛离", "缚杀", "解阵"]:
+		number_ink = TAUNT_INK
+	elif notice in ["解策", "恢复", "策返"]:
+		number_ink = REFLECT_INK
 	# 在浅色水面和火光前保留一格深色轮廓，红字与绿色加号都用原字库。
 	var opacity := 1. - smoothstep(.78, 1., progress) if delta > 0 else 1.
 	number_ink.a = opacity
 	for offset in NUMBER_OUTLINE:
-		text(
-			x - 62 + offset.x * 3.,
-			height + offset.y * 3.,
-			124,
-			number,
-			24,
-			Color(.09, .07, .15, .9 * opacity),
-			1
-		)
+		text(x - 62 + offset.x * 3., height + offset.y * 3., 124, number, 24, Color(.09,.07,.15,.9 * opacity), 1)
 	text(x - 62, height, 124, number, 24, number_ink, 1)
 
 
+# 全军状态每侧只画一次。阵眼继续保密，全部使用原战斗字号。
+func _draw_army_status(view: BattleFrame, side: int):
+	var b = ui.fight
+	var play = b.playback
+	var tick := view.event_tick
+	var form: int = b.buffs[side].form
+	if tick >= 0 and play.previous.has(side):
+		var move: Dictionary = play.moves.get(side, {})
+		if tick < move.get("reset", play.ticks):
+			form = play.previous[side]
+	var tags: Array[int] = []
+	for key in Feedback.TEAM_TAGS:
+		if play.feedback.army_active(b, side, key, tick):
+			tags.append(key)
+	if not form and tags.is_empty():
+		return
+	var half: int = roundi(ui.ui.battlefield.span * .5)
+	var center: int = 640 + (1 if side else -1) * (half / 2)
+	var total := tags.size() * 72 + (104 if form else 0)
+	var wrap := total > half - 16
+	var x := center - (tags.size() * 36 if wrap else total / 2)
+	var y := mini(72 if wrap else 55, ui.ui.battlefield.row_y(0) - ui.ui.battlefield.head_extra - 32)
+	if form:
+		battle_label(center - 54 if wrap else x, y - 42 if wrap else y, army.spell(21 + form).name, 24, GOLD, 1, 106)
+		if not wrap:
+			x += 104
+	for key in tags:
+		var label: String = "失防" if key == 42 else Feedback.LABELS[key]
+		battle_label(x, y, label, 24, TAUNT_INK if key == 42 else WARD_INK, 1, 72)
+		x += 72
+
+
 func _draw_unit_status(
-	view: BattleFrame, unit: Dictionary, y: int, hp: int, enemy: bool, standing: bool, selected: bool
-) -> int:
+	view: BattleFrame, unit: Dictionary, y: int, hp: int, enemy: bool, standing: bool, selected: bool, status: Dictionary
+) -> void:
 	var combat = ui.fight
 	var stage = ui.ui.battlefield
 	var left: int = roundi(stage.gauge_left)
@@ -433,13 +465,14 @@ func _draw_unit_status(
 	var label_x := 1280 - left + gap if enemy else left - room - gap
 	var align := 0 if enemy else 2
 	if unit.battle_label:
-		var color := GOLD if view.inspecting and selected else (WHITE if standing else DIM)
+		var color := TAUNT_INK if status.has(41) else (WHITE if standing else DIM)
+		if view.inspecting and selected:
+			color = GOLD
 		var center: int = y + 24 - ui.ui.battlefield.head_extra / 2
-		battle_label(
-			label_x, center, unit.battle_label, 32 if unit.get("wu_shadow", false) else 36, color, align, room
-		)
+		battle_label(label_x, center, unit.battle_label, 32 if unit.get("wu_shadow", false) else 36, color, align, room)
 	var digits := str(hp)
-	battle_label(label_x, y + 61 + stage.foot_gap, digits, 30 if ui.pixel else 27, WHITE, align, room)
+	var hp_ink := WARD_INK if standing and unit.get("guard", false) and p.id != "result" else WHITE
+	battle_label(label_x, y + 61 + stage.foot_gap, digits, 30 if ui.pixel else 27, hp_ink, align, room)
 	var ink: int = (0x21 if enemy else 0x25) + view.tier
 	if unit.id != Rift.LIN and army.officer(unit.id).terrain == combat.terrain:
 		ink = 0x28
@@ -452,7 +485,6 @@ func _draw_unit_status(
 		GAUGE_EDGE if ui.pixel else 1.,
 		GAUGE_MARKS
 	)
-	return left + ceili(marks * width / float(GAUGE_MARKS))
 
 
 func _draw_target_marker(
@@ -507,7 +539,10 @@ func _draw_battle_panel(view: BattleFrame, chosen: Dictionary, target: Dictionar
 	var stage = ui.ui.battlefield
 	var menu: Dictionary = ui.pages[-2] if p.id == "target" else p
 	var group: bool = p.id == "target" and p.extra.units.back().get("all", false)
-	if menu.id in ["battle", "action"]:
+	var targeting: int = p.extra.get("spell_id", 0) if p.id=="target" else 0
+	if targeting:
+		Guide.selection(self, targeting, target)
+	elif menu.id in ["battle", "action"]:
 		var has_hint: bool = not ui.info.is_empty()
 		var crowded: bool = has_hint and stage.span < 1120.
 		if not crowded:
@@ -528,15 +563,8 @@ func _draw_battle_panel(view: BattleFrame, chosen: Dictionary, target: Dictionar
 	if group:
 		var all_rect := all_targets_rect()
 		frame(all_rect.position.x, all_rect.position.y, all_rect.size.x, all_rect.size.y)
-		text(
-			all_rect.position.x + 9,
-			all_rect.get_center().y,
-			all_rect.size.x - 18,
-			"全体",
-			27,
-			GOLD if target.get("all", false) else WHITE,
-			1
-		)
+		text(all_rect.position.x + 9, all_rect.get_center().y, all_rect.size.x - 18,
+			"全体", 27, GOLD if target.get("all", false) else WHITE, 1)
 
 
 func unit_face(x: float, y: float, unit: Dictionary, edge: float, framed := true):
@@ -648,7 +676,10 @@ func battle_list(menu: Dictionary, selected: bool):
 	var stage = ui.ui.battlefield
 	var margin := ceili(stage.inset) + 12
 	var left := maxi(331, margin + 168) if stage.span >= 1000. else margin
-	var room := 400 if spells else 396
+	var room := clampi(roundi(stage.span) - 697, 400, 514) if spells else 396
+	if spells and p.id == "spell" and menu.extra.spells[menu.pos] in range(21,31):
+		ui.cover_window(Color(0.,0.,0.,.64))
+		Guide.formation_page(self, menu.extra.spells[menu.pos], 268, 20, true)
 	var width := mini(374 if spells else 510, 1280 - margin - left - 12 - room)
 	if not selected:
 		_draw_battle_list(menu, left, width)
@@ -658,7 +689,8 @@ func battle_list(menu: Dictionary, selected: bool):
 
 func _draw_battle_list(menu: Dictionary, left: int, width: int) -> void:
 	frame(left, DOCK_Y, width, DOCK_H)
-	var first: int = maxi(0, menu.pos / 2 - 2) * 2
+	var book: bool = menu.id == "spell" and menu.extra.has("page_size")
+	var first: int = menu.pos / 6 * 6 if book else maxi(0, menu.pos / 2 - 2) * 2
 	for i in range(first, mini(first + 6, menu.rows.size())):
 		if not ui.MenuInput.grid_enabled(ui, menu, i):
 			continue
@@ -680,12 +712,20 @@ func _draw_battle_list(menu: Dictionary, left: int, width: int) -> void:
 			DIM if blocked else (GOLD if active else WHITE),
 			1
 		)
+	# 复用原菜单的上下箭头，不占指令格。道具栏仍然按行滚动。
+	if book and first > 0:
+		cursor(left + width / 2 - 10, DOCK_Y + 13, "up", 21, 12)
 	if first + 6 < menu.rows.size():
-		cursor(left + width / 2 - 10, 694, "Cursor", 21, 12)
+		cursor(left + width / 2 - 10, DOCK_Y + DOCK_H - 13, "Cursor", 21, 12)
 
 
 func _draw_battle_hint(menu: Dictionary, spells: bool, x: int, room: int) -> void:
 	frame(x, DOCK_Y, room, DOCK_H)
+	if spells:
+		var selected_id: int = menu.extra.spells[menu.pos]
+		if selected_id and selected_id not in range(21,31):
+			Guide.hint(self, selected_id, x, room)
+			return
 	line(x + 21, DOCK_Y + 72, room - 42)
 	var hint := ""
 	if spells:
@@ -700,10 +740,11 @@ func _draw_battle_hint(menu: Dictionary, spells: bool, x: int, room: int) -> voi
 			var cost: int = army.spell(k).cost
 			text(x + 215, DOCK_Y + 39, 84, "消耗", 27, DIM)
 			text(x + 307, DOCK_Y + 39, 70, cost, 27, RED if cost > tp else WHITE, 2)
-			hint = combat_spell_hint(k, ui.chosen)
+			hint = Guide.order_notice(ui.fight, k)
+			if not hint:
+				hint = combat_spell_hint(k, ui.chosen)
 		else:
 			text(x + 204, DOCK_Y + 39, 173, menu.rows[menu.pos], 27, GOLD, 2)
-			hint = menu.extra.get("page_label", "")
 			if menu.extra.has("books") and menu.pos >= 4:
 				var known: int = menu.extra.books[menu.pos - 4]
 				hint = "已习得 %d 种" % known if known else "尚未习得"
@@ -754,12 +795,13 @@ func combat_spell_hint(k: int, u: Dictionary) -> String:
 
 func spell_hint(k: int, u: Dictionary) -> String:
 	if k <= 15:
-		return ["火攻　水边无法使用", "水攻　只能在水边使用", "落石　需要附近有树林"][army.spell(k).kind]
+		var rule: String = Guide.TERRAIN_RULES[army.spell(k).kind] if ui.fight.on_world_map else ""
+		return Guide.effect(k) + ("　" + rule if rule else "")
 	if k <= 20:
 		return "恢复最多 %d 兵力" % (army.spell(k).power * maxi(u.strength, u.iq) / 256)
 	if k <= 30:
 		return "解除当前阵型" if k == 21 else "布阵需要五人"
-	return SPELL_HINTS.get(k, "")
+	return Guide.effect(k)
 
 
 func narration(b):

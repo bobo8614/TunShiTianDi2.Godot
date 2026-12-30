@@ -6,7 +6,12 @@
 
 从徐州大殿出发，过五关、访卧龙、战赤壁，直到北伐中原。看完主线片尾，保存并读入通关档，还能在洛阳接下东征军令。
 
-**[Windows x64 下载](https://github.com/Quantum-Links/TunShiTianDi2.Godot/releases/download/v1.0.6/TunShiTianDi2-HD2D-v1.0.6-Windows-x64.zip)**　｜　**[安卓 ARM64 下载](https://github.com/Quantum-Links/TunShiTianDi2.Godot/releases/download/v1.0.6/TunShiTianDi2-HD2D-v1.0.6-Android.apk)**　｜　[版本说明和 SHA-256 校验文件](https://github.com/Quantum-Links/TunShiTianDi2.Godot/releases/tag/v1.0.6)
+| 1.1.1 版本 | 战役与敌军 | 下载 |
+| --- | --- | --- |
+| [增强 AI](https://github.com/Quantum-Links/TunShiTianDi2.Godot/tree/main) | 六章主线及伐吴，固定战与攻城战用增强 AI，随机野战沿用 FC 指令 | [Windows x64](https://github.com/Quantum-Links/TunShiTianDi2.Godot/releases/download/v1.1.1/TunShiTianDi2-HD2D-v1.1.1-Windows-x64.zip)　[安卓 ARM64](https://github.com/Quantum-Links/TunShiTianDi2.Godot/releases/download/v1.1.1/TunShiTianDi2-HD2D-v1.1.1-Android.apk) |
+| [原版 AI](https://github.com/Quantum-Links/TunShiTianDi2.Godot/tree/original-fc-ai) | 六章主线止于平魏，所有战斗均用 FC 日版敌军指令 | [Windows x64](https://github.com/Quantum-Links/TunShiTianDi2.Godot/releases/download/v1.1.1/TunShiTianDi2-Original-FC-AI-v1.1.1-Windows-x64.zip)　[安卓 ARM64](https://github.com/Quantum-Links/TunShiTianDi2.Godot/releases/download/v1.1.1/TunShiTianDi2-Original-FC-AI-v1.1.1-Android.apk) |
+
+[百度网盘](https://pan.baidu.com/s/1n-3ockuneh4TQyDRut4VOg?pwd=husi)　提取码 `husi`　｜　[发布说明和 SHA-256 校验文件](https://github.com/Quantum-Links/TunShiTianDi2.Godot/releases/tag/v1.1.1)
 
 [安装与存档](#安装与存档) · [操作和设置](#操作和设置) · [探索与战斗](#探索与战斗) · [运行源码](#运行源码) · [构建与验证](docs/BUILD.md) · [第一代](https://github.com/Quantum-Links/TunShiTianDi.Godot)
 
@@ -20,16 +25,28 @@
 
 | 平台 | 安装方法 |
 | --- | --- |
-| Windows 64 位 | 下载带 `Windows-x64` 的 ZIP，完整解压后运行 `吞食天地2诸葛孔明传-1.0.6.exe`。同名的 `.pck` 必须和程序放在一起。 |
+| Windows 64 位 | 下载带 `Windows-x64` 的 ZIP，完整解压后运行 `吞食天地2诸葛孔明传-1.1.1.exe`。同名的 `.pck` 必须和程序放在一起。 |
 | Android 7.0 及以上的 ARM64 设备 | 下载带 `Android` 的 APK，按系统提示安装，桌面名称为“诸葛孔明传”。正式版包名为 `com.quantumlinks.tunshitiandi2`，与“孔明传·验证”分开保存数据。 |
 
-游戏内版本显示为 **1.0.6**，对应 [v1.0.6 发布页](https://github.com/Quantum-Links/TunShiTianDi2.Godot/releases/tag/v1.0.6)。直接游玩请选择上述安装包。发布页的 Source code 是开发工程。
+游戏内版本显示为 **1.1.1**，对应 [v1.1.1 发布页](https://github.com/Quantum-Links/TunShiTianDi2.Godot/releases/tag/v1.1.1)。直接游玩请选择上述安装包。发布页的 Source code 是开发工程。
 
-**1.0.6 更新**
+**1.1.1 修复**
 
-- **平魏后可继续伐吴。** 读入洛阳通关档，向刘备领命，过荥阳关到孟津登船。全程用方向键掌舵，只在渡口上下船。登船后可在行军菜单查看下一站，水上也能保存进度。
-- **赤壁后切换行军曲。** 江夏会审结束后，出城即播放后期行军曲。读取旧档也会按剧情进度选曲。敌军突袭时，施计与布阵会显示战报。
-- **版本区别。** 本页的正式包包含东征，剧情战和攻城战采用增强 AI，随机野战沿用 FC 原版指令。另有不含东征的[原版 AI 分支](https://github.com/Quantum-Links/TunShiTianDi2.Godot/tree/original-fc-ai)，其安装包文件名标有「原版AI版」。
+- **低透视城池**　修复查看地图或西蜀地图后，城楼、关隘和村庄周围可能出现的方形底色。地图上的城门和道路位置保持不变。
+- **计策条件**　大地图上以队伍为中心，两格内有丘陵或山岩就能使用木石计，斜角也算。只靠近树林无法使用。城内和特殊战斗按开战地点提示。
+- **选人和布阵**　提示已失去城防、谋略耗尽、免策和策返等状态。陷井计按目标当前兵力和减策显示损兵数。背水阵会区分缺水和敌方已经布阵。
+
+**1.1.0 更新**
+
+- **行军连用计策**　回复后光标停在当前武将。招魂先选阵亡者，每次救起一人，再选下一位。上下换人，取消返回。确认前能看到当前兵力、恢复量和施计后的兵力。
+- **上下翻页**　战斗中的计策和阵法每页六格。在最下行按下翻到下一页，在最上行按上翻回，箭头提示还有内容。
+- **选阵先看站位**　行军菜单左侧显示五名出战武将的站位、普攻、承伤和速度，右侧选择阵法。行军按平地计算，战斗按当前地形和敌阵计算，速度显示随机浮动前的数值。
+- **计策成功率**　选人时显示目标的成功率，全体计策逐将列出。回复和招魂直接显示恢复量。免击、免策等直接施展的计策在列表里就能查看。读数依据选令时的局势，出手前若阵形或状态变化，结果也会变。
+- **图鉴**　详情保留攻防等属性，列出单将基础掉落和概率。行军、出招和倒地按原帧展示，镜像不重复。按确认切换造型和计策，左右换将。
+- **战斗反馈**　伤害、回复、未命中和策返直接在对应武将身上弹出。疑心停步，离间转身，叛离转身变红，缚杀变灰停步。嘲骂使将名变色，策返有金边，防御时兵力数字变蓝。两军持续效果分别显示在各自上方。
+- **画面与文字**　进入主菜单后飘落桃花。白马坡的神秘将军换回黑衣，普通关羽沿用原配色。修正简繁体“敢”字与恢复兵力的数字显示。
+- **伐吴后故地重游**　向刘备复命、看完片尾，可离开洛阳继续行军。各地旧人会谈起战后的日子。寻亲、访雨和未领的谢礼仍按各自进度办理。
+- **东征战机**　带着六甲天书在夷陵见陆逊可以当场求雨。火船战从西侧截鼓船能抢先手，正面和东侧仍要提防突袭。
 
 **存档兼容**　可以沿用旧主线记录和洛阳通关档。1.0.5 及更早版本单独保存的东征进度无法直接转入新版。请保留原记录，读入平魏通关档后重新领命。安卓版与同版本的原版 AI 包使用相同的应用 ID、签名和版本码，不能同时安装。切换版本时请保留应用数据。
 
@@ -68,13 +85,11 @@
 - **编成所调将**　让武将离队时，装备和背包道具会一并放回辎重。再编入时自动穿戴适合他的最强装备，道具可按需从辎重取回。
 - **掉宝预览**　在战斗中选择「部将」，再选敌人查看掉落物品和概率。同队敌将可左右切换。取得传国玉玺后全队生效，标有“玉玺×2”的概率已计入加成。每场随机掉落最多一件。
 - **隐藏的无限信**　拿到信后，回郑玄家多与他交谈，留意身旁出现的人。原件仍交给袁绍。按提示到各处递信，可邀请 14 名武将加入或归队。
-- **武将图鉴**　招募武将或在战斗中获胜即可逐步收录。打开行军菜单的「图鉴」，查看属性、装备、计策和阵法。
+- **武将图鉴**　招募武将或在战斗中获胜即可逐步收录。打开行军菜单的「图鉴」，查看属性、基础掉落和武将动作。按确认切换不同造型和计策阵法。
 - **通关后 · 灭吴之战**　从洛阳接令后，在孟津登船，全程自行掌舵。可先去夷陵、南郡和江夏调查，也可直接去柴桑救人。
 
 <details>
-<summary>东征自由行军与支线提示（当前源码，含剧透）</summary>
-
-以下为当前源码的玩法。已发布的 1.0.6 仍需在夷陵东南找守渠人求雨，火船战沿用旧版的先手条件。
+<summary>东征自由行军与支线提示（含剧透）</summary>
 
 读入平魏通关档，在洛阳大殿听刘备交代军情。想先整备可以选「否」，以后再找刘备或殿东传令兵。接令后，可到樊城、新野等地原有的编成所调遣关羽、张飞和关兴。
 

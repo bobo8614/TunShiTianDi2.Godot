@@ -14,6 +14,7 @@ var recoil := 0
 var pending_loss := 0
 var pending_hit := false
 var damage := 0
+var missed := false
 var number_progress := 0.
 var index := -1
 var active := false
@@ -68,6 +69,15 @@ func fallen_origin(id: int) -> Vector2i:
 
 func actor_frame(id: int, frame: int) -> Vector2i:
 	return source(XuShu.ATTACK_SLOT if id == XuShu.ID else id, frame)
+
+
+# 曹仁等六个反向图的第二帧有两块刀身错位。朝右统一镜像完整原帧。
+func _attack_pose(b, id: int, frame: int, tick: int):
+	var unit: Dictionary = b.actor
+	var state: Dictionary = b.playback.feedback.shown(unit, unit.side * 5 + unit.slot, tick, b.playback.change_at)
+	var right: bool = (unit.side == 0) != (state.has(37) or state.has(38))
+	mirrored = right
+	origin = actor_frame(id, frame)
 
 
 func cycle(id: int) -> int:
@@ -140,10 +150,11 @@ func recorded(b, now: int, rush: bool, remaining: float):
 	if rush:
 		show_pose = age < 0 or previous < event[0] + (count - 1) * 9 - 1
 	if event[3] > 0 and count > 0 and show_pose:
-		var slot: int = info.reverse.get(str(id), id) if b.actor.side == 0 else id
-		mirrored = b.actor.side == 0 and slot == id
-		origin = actor_frame(slot, mini(count - 1, (local + 1) / 9))
+		_attack_pose(b, id, mini(count - 1, (local + 1) / 9), now)
 	if hit.x == 0x3d:
+		# 逐击在落点显示，快速总攻跨过落点时仍保留一帧。
+		missed = age >= 0 and (now < event[2] + 20 or (rush and previous < event[1]))
+		number_progress = clampf(float(age) / (event[2] + 19 - event[1]), 0., 1.)
 		return
 	# 总攻从命中开始显示伤害，兵力仍在原有写回点变动。普攻保持原时序。
 	var number_at: int = event[1] if rush else event[2]
@@ -173,6 +184,7 @@ func sample(b, playing: bool, t: float, at_tick := -1, rush := false, remaining 
 	pending_loss = 0
 	pending_hit = false
 	damage = 0
+	missed = false
 	number_progress = 0.
 	recoil = 0
 	active = playing and not b.strikes.is_empty()
@@ -194,9 +206,7 @@ func sample(b, playing: bool, t: float, at_tick := -1, rush := false, remaining 
 	var age := local - (length - IMPACT)
 	var count: int = info.poses[id]
 	if local >= 0 and count > 0 and age < 6:
-		var slot: int = info.reverse.get(str(id), id) if b.actor.side == 0 else id
-		mirrored = b.actor.side == 0 and slot == id
-		origin = actor_frame(slot, mini(count - 1, (local + 1) / 9))
+		_attack_pose(b, id, mini(count - 1, (local + 1) / 9), at_tick)
 	for j in b.strikes.size():
 		if j > index or (j == index and age < 0):
 			pending_loss += b.strikes[j].y
@@ -206,6 +216,8 @@ func sample(b, playing: bool, t: float, at_tick := -1, rush := false, remaining 
 		return
 	var hit: Vector2i = b.strikes[index]
 	if hit.x == 0x3d:
+		missed = true
+		number_progress = clampf(float(age) / (IMPACT - 1), 0., 1.)
 		return
 	damage = hit.y
 	number_progress = clampf(float(age) / (IMPACT - 1), 0., 1.)

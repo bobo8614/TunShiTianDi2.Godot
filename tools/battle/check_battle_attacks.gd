@@ -125,7 +125,7 @@ func test():
 	expect(counts.count(2) == 224 and counts.count(3) == 10, "assigned attack lengths")
 	expect(fx.info.reverse.size() == 6, "special reverse offsets")
 	expect(fx.texture.get_size() == Vector2(1152, 1440), "atlas")
-	# 两侧朝向、关羽两帧、黄忠三帧、马超刺枪和曹仁反向专用偏移。
+	# 两侧朝向、关羽两帧、黄忠三帧、马超刺枪和曹仁完整刀身镜像。
 	for row in [[0, 0, 2], [0, 1, 3], [0, 2, 2], [0, 3, 2], [0, 4, 2], [1, 0, 2]]:
 		var side: int = row[0]
 		var slot: int = row[1]
@@ -147,12 +147,12 @@ func test():
 		for j in row[2]:
 			ui.timer = (ticks - 9. - j * 9.) / 60.
 			await update()
-			var place: int = fx.info.reverse.get(str(u.id), u.id) if side == 0 else u.id
+			var place: int = u.id
 			expect(fx.origin == fx.source(place, j), "pose " + u.title + str(j))
 			expect(card.material.get_shader_parameter("swing") == fx.origin, "shader")
 			expect(card.size.y == 141 and card.visible, "raised weapon fully visible")
 			expect(
-				(card.material.get_shader_parameter("swing_facing") < 0) == (side == 0 and place == u.id),
+				(card.material.get_shader_parameter("swing_facing") < 0) == (side == 0),
 				"swing direction"
 			)
 			expect(not fx.visible and fx.pending_loss == 7 and fx.damage == 0, "no early hit")

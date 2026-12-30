@@ -29,3 +29,8 @@ static func duration(old: int, now: int, actor: int) -> int:
 # 日版 $B551 的地图号是 $47，非地图分类。一个地图号可分成多个本地分区。
 static func allows_exit(source: int) -> bool:
 	return source in retreats
+static func turn_speed(rules: Dictionary, form: int, slot: int, base: int, terrain: int) -> int:
+	var delta: int = rules.speed[form * 5 + slot]
+	if not terrain and form in [3, 4]:
+		delta = (delta + 246) & 255
+	return clampi(base + (-delta if delta >= 128 else delta), 0, 255)

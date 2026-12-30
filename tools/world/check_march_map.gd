@@ -21,6 +21,8 @@ func run():
 	party.reset()
 	var m = field.march_map
 	locate(321, 118)
+	var atlas: Image = app.map_library.images.image("tiles/00.png")
+	var source_pixels := atlas.get_data()
 	field.open_commands()
 	check(field.current.rows == field.COMMANDS and "地图" not in field.current.rows, "locked")
 	field.close()
@@ -39,6 +41,9 @@ func run():
 	check(field.current.id == "march_map" and m.item == 110 and m.places.size() == 5, "first map")
 	check(m.here == Vector2i(321, 118) and m.marker(m.here) == [139, 64, 0], "Xuzhou")
 	check(field.current.title == "地图" and field.current.title == party.item(110).name, "original map label")
+	check(m.tiles != atlas and m.tiles.get_format() == Image.FORMAT_RGB8, "卷轴使用独立底图")
+	check(atlas.get_format() == Image.FORMAT_RGBA8 and atlas.get_data() == source_pixels, "查看地图后城楼仍透明")
+	var first_sheet: Image = m.tiles
 	await snap("world")
 	key(KEY_RIGHT)
 	check(m.selected == 1 and m.town(1) == Vector2i(319, 20), "select Ji")
@@ -110,6 +115,7 @@ func run():
 	field.open_commands()
 	choose(field.COMMANDS.size())
 	check(m.marked, "Li Hui")
+	check(m.tiles == first_sheet and atlas.get_data() == source_pixels, "切换西蜀地图不改共用图集")
 	await snap("shu")
 	field.close()
 	locate(58, 330)

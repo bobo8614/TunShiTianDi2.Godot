@@ -379,6 +379,13 @@ func assemble(
 						# 稳定的整像素错位，树冠保留透明余量，不随帧变化，不缩放原图。
 						dest.y += int(hash(Vector2i(grove, i)) % 3) - 1
 					art.blit_rect(atlas, source, dest)
+					# 大地图城楼左侧和关墙右侧的草地散点留在地面，不随立面抬高。
+					if kind == 0 and t in [0x10, 0x18, 0x37]:
+						for y in UNIT:
+							for x in UNIT:
+								var point := dest + Vector2i(x, y)
+								if art.get_pixelv(point).to_rgba32() == 0x69974cff:
+									art.set_pixelv(point, Color.TRANSPARENT)
 			# 2B 的右下六行中，翘角属于下层，镜头移动时仍要接住 33 号瓦。
 			if kind_name == "palace":
 				var eave := Rect2i(3, 10, 5, 6)

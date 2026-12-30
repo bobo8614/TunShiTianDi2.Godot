@@ -3,6 +3,10 @@ extends RefCounted
 const Items = preload("res://game/battle/combat_items.gd")
 const Formation = preload("res://game/battle/formation_rules.gd")
 const TextSpeed = preload("res://game/ui/text_speed.gd")
+const Feedback = preload("res://game/battle/battle_feedback.gd")
+var feedback := Feedback.new()
+var miss_slots := 0
+var miss_at := -1
 var moves: Dictionary = {}
 var timeline: Array = []
 var sounds: Array = []
@@ -34,7 +38,24 @@ var saved_ticks := 0
 var _rush_marks: Array[Vector2i] = []
 
 
+func mark_miss(target: Dictionary):
+	miss_slots |= Feedback.bit(target)
+
+
+func miss_progress(slot: int, tick: int, missed_swing: bool, swing_progress: float) -> float:
+	if (miss_slots & (1 << slot)) == 0:
+		return -1.
+	if missed_swing:
+		return swing_progress
+	if miss_at < 0 or tick < miss_at or tick >= miss_at + Feedback.NOTICE_TICKS:
+		return -1.
+	return float(tick - miss_at) / (Feedback.NOTICE_TICKS - 1)
+
+
 func clear():
+	miss_slots = 0
+	miss_at = -1
+	feedback.clear()
 	moves.clear()
 	lapses.clear()
 	swings.clear()
@@ -268,6 +289,8 @@ func restrained(b, recovered: int):
 	ticks = 26
 	pages.append([0, ""])
 	if recovered:
+		feedback.recovery_at = 15
+		feedback.add(Feedback.bit(b.actor), 15, "恢复")
 		report(b, 15, 0xaf, 0, false, recovered)
 		ticks = 135
 
@@ -330,6 +353,7 @@ func physical(b, attempts: Array, critical_item: bool, follow: bool, redirected:
 			_shorten(page, item_out, 12 if is_item else 8)
 			_motion(item_out, item_out + 8)
 		if index < 0:
+			feedback.add(Feedback.bit(b.victim), swing, feedback.blocked, 20)
 			page = swing + 7
 			ticks = swing + 20
 			continue
@@ -403,6 +427,7 @@ func spell(combat, spell_id: int, item := 0) -> void:
 	var formation_ticks := ticks
 	if combat.spell_gate == Stratagems.Gate.BLOCKED:
 		ticks = start + (21 if is_item and not crossbow else (20 if crossbow else 19))
+		feedback.ward(combat, start, ticks - start)
 	elif spell_id == 52:
 		_revive(combat, start)
 	elif not combat.spell_success:
@@ -467,6 +492,8 @@ func _revive(combat, start: int) -> void:
 
 
 func _failed_spell(combat, start: int) -> void:
+	if miss_slots:
+		miss_at = start
 	if combat.spell_gate == Stratagems.Gate.TEST:
 		sounds.append([start, 0x34])
 	report(combat, start, 0xa9, 0, true)
@@ -491,6 +518,7 @@ const STATUS_TICKS := {34: 121, 35: 126, 43: 100, 44: 121, 46: 121}
 func _status_spell(combat, spell_id: int, start: int, formation_ticks: int) -> void:
 	report(combat, start + 50, 0xbc + 2 * (spell_id - 31) + int(combat.actor.get("side", 0)), 0, true)
 	change_at = start + 50
+	feedback.applied(combat, spell_id, change_at)
 	ticks = start + int(STATUS_TICKS.get(spell_id, 120))
 	if spell_id == 35 and formation_ticks:
 		collapse(combat, start + 106, true)
@@ -510,6 +538,8 @@ func _damage_spell(combat, spell_id: int, start: int, crossbow: bool, formation_
 		fallen = combat.group_spell.fallen[0] + combat.group_spell.fallen[1] > 0
 	sounds.append([start + 49, 0x1f + int(combat.actor.get("side", 0))])
 	if reflected:
+		feedback.reflect_at = start + 50
+		feedback.add(feedback.reflect_slots, feedback.reflect_at, "策返")
 		report(combat, start + 50, 0xdb, 0, true)
 	var offset := 0
 	if reflected:
@@ -525,6 +555,8 @@ func _damage_spell(combat, spell_id: int, start: int, crossbow: bool, formation_
 	if combat.actor.get("side", 0) == 1:
 		_shake_ticks.append(impact + RECOIL_TICKS)
 	change_at = impact + 44
+	if miss_slots:
+		miss_at = change_at
 	report(combat, impact + 45, 0x37 + int(combat.actor.get("side", 0)), 0, true)
 	# $AA84 阵亡另有退场和报告。名字长度和画面刷新会让下一页的等待相差一两帧。
 	var tail := 73
