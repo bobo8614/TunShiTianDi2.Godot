@@ -1,4 +1,4 @@
-name: 同步 Release 镜像到 GHCR
+name: 同步 Release 镜像到 GHCR (吞食天地2)
 
 on:
   release:
@@ -31,7 +31,21 @@ jobs:
           elif [ -n "$EVENT_TAG" ]; then
             TAG="$EVENT_TAG"
           else
-            TAG=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+            TAG=$(curl -fsSL \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/latest" \
+              | jq -r '.tag_name // empty')
+            if [ -z "$TAG" ]; then
+              TAG=$(curl -fsSL \
+                -H "Authorization: Bearer $GH_TOKEN" \
+                -H "Accept: application/vnd.github+json" \
+                "https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=1" \
+                | jq -r '.[0].tag_name // empty')
+            fi
+          fi
+          if [ -z "$TAG" ]; then
+            echo "找不到可用的 Release"; exit 1
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "将同步 Release: $TAG"
@@ -44,7 +58,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/image"
           gh release download "${{ steps.meta.outputs.tag }}" \
             --repo "$GITHUB_REPOSITORY" \
-            --pattern 'threekindoms-hd2d-*.tar' \
+            --pattern '*.tar' \
             --dir "$RUNNER_TEMP/image" \
             --clobber
           ls -lh "$RUNNER_TEMP/image"
@@ -56,7 +70,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: 载入镜像并推送
+      - name: 载入镜像并推送（含多架构与 latest）
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OWNER: ${{ github.repository_owner }}
@@ -64,33 +78,78 @@ jobs:
         run: |
           set -euo pipefail
 
-          TAR=$(find "$RUNNER_TEMP/image" -name 'threekindoms-hd2d-*.tar' | head -n1)
-          if [ -z "$TAR" ]; then
-            echo "没有找到镜像 tar 包"; exit 1
-          fi
-          echo "镜像包: $TAR"
-
-          # docker load 会输出 "Loaded image: xxx:yyy" 或 "Loaded image ID: sha256:..."
-          LOAD_OUT=$(docker load -i "$TAR")
-          echo "$LOAD_OUT"
-
-          REF=$(printf '%s\n' "$LOAD_OUT" | sed -n 's/^Loaded image: //p' | head -n1)
-          if [ -z "$REF" ]; then
-            REF=$(printf '%s\n' "$LOAD_OUT" | sed -n 's/^Loaded image ID: //p' | head -n1)
-          fi
-          if [ -z "$REF" ]; then
-            echo "无法从 docker load 输出中识别镜像，请检查 tar 包"; exit 1
+          TARGET="ghcr.io/${OWNER}/tstd2-hd2d-web"
+          mapfile -t TARS < <(find "$RUNNER_TEMP/image" -maxdepth 1 -name '*.tar' -type f | sort)
+          if [ "${#TARS[@]}" -eq 0 ]; then
+            echo "没有找到 .tar 镜像包，请确认 Release 附件是 docker save 导出的 tar 文件"; exit 1
           fi
 
-          TARGET="ghcr.io/${OWNER}/threekindoms-hd2d"
-          docker tag "$REF" "$TARGET:$TAG"
-          docker push "$TARGET:$TAG"
-          echo "已推送 $TARGET:$TAG"
+          # 按文件名里的 amd64 / arm64 识别架构，逐个载入并推成 <版本>-<架构>
+          SOURCES=()
+          SINGLE_REF=""
+          for TAR in "${TARS[@]}"; do
+            BASE=$(basename "$TAR")
+            ARCH=""
+            if [[ "$BASE" == *amd64* ]]; then
+              ARCH="amd64"
+            elif [[ "$BASE" == *arm64* || "$BASE" == *aarch64* ]]; then
+              ARCH="arm64"
+            fi
 
-          # 只有当前 Release 确实是最新 Release 时，才更新 latest 标签
-          LATEST_TAG=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+            echo "载入镜像包: $BASE (架构: ${ARCH:-未识别})"
+            LOAD_OUT=$(docker load -i "$TAR")
+            echo "$LOAD_OUT"
+
+            REF=$(printf '%s\n' "$LOAD_OUT" | sed -n 's/^Loaded image: //p' | head -n1)
+            if [ -z "$REF" ]; then
+              REF=$(printf '%s\n' "$LOAD_OUT" | sed -n 's/^Loaded image ID: //p' | head -n1)
+            fi
+            if [ -z "$REF" ]; then
+              echo "无法从 docker load 输出中识别镜像，请检查 tar 包是否完整"; exit 1
+            fi
+
+            if [ -n "$ARCH" ]; then
+              ARCH_TAG="$TARGET:$TAG-$ARCH"
+              docker tag "$REF" "$ARCH_TAG"
+              docker push "$ARCH_TAG"
+              SOURCES+=("$ARCH_TAG")
+            else
+              SINGLE_REF="$REF"
+            fi
+          done
+
+          # 合并识别到的架构为多平台镜像；若没有架构后缀则直接推单镜像
+          if [ "${#SOURCES[@]}" -gt 0 ]; then
+            docker buildx imagetools create --tag "$TARGET:$TAG" "${SOURCES[@]}"
+            echo "已推送多架构镜像 $TARGET:$TAG (${SOURCES[*]})"
+          else
+            docker tag "$SINGLE_REF" "$TARGET:$TAG"
+            docker push "$TARGET:$TAG"
+            echo "已推送 $TARGET:$TAG"
+          fi
+
+          # 判断是否为最新 Release：优先用正式版 latest，若全是预发布版则取最近发布的一个
+          LATEST_TAG=$(curl -fsSL \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/latest" \
+            | jq -r '.tag_name // empty' || true)
+          if [ -z "$LATEST_TAG" ]; then
+            LATEST_TAG=$(curl -fsSL \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=1" \
+              | jq -r '.[0].tag_name // empty' || true)
+          fi
+
           if [ "$TAG" = "$LATEST_TAG" ]; then
-            docker tag "$REF" "$TARGET:latest"
-            docker push "$TARGET:latest"
+            if [ "${#SOURCES[@]}" -gt 0 ]; then
+              docker buildx imagetools create --tag "$TARGET:latest" "${SOURCES[@]}"
+            else
+              docker tag "$TARGET:$TAG" "$TARGET:latest"
+              docker push "$TARGET:latest"
+            fi
             echo "已更新 $TARGET:latest"
+          else
+            echo "本次不是最新 Release，跳过 latest 标签"
           fi
