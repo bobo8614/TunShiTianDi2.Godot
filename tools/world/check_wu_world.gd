@@ -1,7 +1,7 @@
 extends "res://tools/support/wu_journey.gd"
 ## 对实际加载的大陆和邪马台分别遍历。大陆西南和圣山坐标重叠，不能拼成一张图。
 const OFFSET := Vector2i(0, 1020)
-const SPECIAL := ["36", "53", "5D"]
+const SPECIAL := ["04", "05", "27", "36", "40", "51", "53", "5D", "65", "66", "67", "68"]
 var gates := {}
 var explored := {}
 var queue := []
@@ -25,7 +25,7 @@ func add(cell_at: Vector2i):
 
 
 func chart(island: bool):
-	wu.voyage.lead("邪马台" if island else "洛阳孟津")
+	place_world(wu.voyage.ISLAND if island else wu.voyage.HARBORS["洛阳孟津"], island, true)
 	gates.clear()
 	explored.clear()
 	queue.clear()
@@ -40,25 +40,20 @@ func chart(island: bool):
 			continue
 		gates[gate] = "3C" if gate == Vector2i(233, 140) else row[2]
 		check(host.tile_flag(gate) in [8, 9], "门格 " + str(gate))
+	# 大陆只从孟津、海外只从跨海口起算。不能把每座城和渡口都预先算作可达。
+	add(cell())
+	while not queue.is_empty():
+		fill(island)
+		for gate in gates:
+			if gate in explored or gates[gate] not in SPECIAL or adjacent(gate) != Vector2i.ZERO:
+				continue
+			for other in gates:
+				if gates[other] == gates[gate] and adjacent(other) != Vector2i.ZERO:
+					add(gate)
+					break
 	for label in wu.voyage.HARBORS:
 		if (label == "邪马台") == island:
-			add(wu.voyage.HARBORS[label])
-	if not island:
-		for post in wu.voyage.POSTS.values():
-			add(post + Vector2i.DOWN)
-	# 可登岸，可从任一水岸唤船。普通城门出门时仍站在入口格，可从另一侧继续走。
-	fill(island)
-	# 仅这些双向洞口有落在封闭岸的出口，另有 check_wu_passes 和 check_wu_quests 逐格走通山道。
-	for gate in gates:
-		if gates[gate] in SPECIAL and adjacent(gate) == Vector2i.ZERO:
-			var paired := false
-			for other in gates:
-				if other != gate and gates[other] == gates[gate] and adjacent(other) != Vector2i.ZERO:
-					paired = true
-			check(paired, "双向出口缺进路 " + str(gate))
-			if paired:
-				add(gate)
-	fill(island)
+			check(wu.voyage.HARBORS[label] in explored, "手动到达渡口 " + label)
 	var approaches := {}
 	for gate in gates:
 		approaches[gate] = adjacent(gate)
@@ -69,7 +64,7 @@ func chart(island: bool):
 		if d == Vector2i.ZERO:
 			continue
 		var near_gate: Vector2i = gate + d
-		wu.voyage.land(near_gate, island, false)
+		place_world(near_gate, island, false)
 		step(-Vector2(d))
 		check(code() == gates[gate] and not ui.busy(), "入口 %s %s 到 %s" % [gates[gate], gate, where()])
 		check(not host.people.occupied(host.pos), "入场挡路 " + where())
@@ -85,9 +80,13 @@ func fill(island: bool):
 		i += 1
 		for d in STEPS:
 			var next: Vector2i = here + d
-			if explored.has(next) or (island and not host.YAMATAI_AREA.has_point(next)):
+			if explored.has(next) or (island and not host.YAMATAI_AREA.has_point(next)) or next in wu.voyage.STRAITS:
 				continue
 			var f: int = host.tile_flag(next)
+			if host.tile_flag(here) == 10 and f != 10 and not wu.voyage.at_dock(next, here):
+				continue
+			if f == 10 and host.tile_flag(here) != 10 and not wu.voyage.at_dock(here, next):
+				continue
 			if f in range(8) or f == 10 or (f == 8 and next in gates):
 				add(next)
 	queue.clear()

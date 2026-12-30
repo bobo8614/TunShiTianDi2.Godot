@@ -25,20 +25,27 @@ func run():
 	var s = field.s
 	s.flags.wu.merge({"CC": true, "WL": true, "found_mother": true, "lost_child": true})
 	prepare_boat()
-	pilot("天水驿")
+	dock_at(Vector2i(126, 168), Vector2i.LEFT)
+	shu_to_hanzhong()
+	if errors:
+		finish()
+		return
 	enter(193, 123, "8E")
 	enter(25, 22, "R47-4")
 	verify("horse")
 	leave()
-	visit(353)
-	pilot("长沙", false)
-	step(host.facing[0])
+	leave()
+	hanzhong_to_boat()
+	if errors:
+		finish()
+		return
+	from_port("武陵")
 	enter(217, 288, "45")
 	enter(23, 22, "R47-10")
 	verify("bow")
 	leave()
 	leave()
-	embark()
+	reboard(Vector2i(261, 301), Vector2i.DOWN)
 	from_port("襄阳")
 	enter(203, 168, "39")
 	verify("reunion")

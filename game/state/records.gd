@@ -626,8 +626,10 @@ func restore(slot: int) -> bool:
 	story.Residents.restore(army.state, story.step, record.at[0], story.roster)
 	story.recovery.restore(story, record)
 	story.roster.restore_story()
+	# 旧档的 late 在赤壁后也可能为 false，进图前按已恢复的剧情重新选曲。
+	story.sync_march_music()
 	_restore_history(record)
-	_restore_camera(record.late)
+	_restore_camera()
 
 	if restart_room:
 		story.transfer_party(story.Two.GUAN_ROOM)
@@ -661,8 +663,7 @@ func _restore_history(record: Dictionary) -> void:
 		host.history.append(Migration.history_entry(host, trail[i], next_code, i, retreat))
 
 
-func _restore_camera(late: bool) -> void:
-	host.bgm.late_chapter = late
+func _restore_camera() -> void:
 	host.noclip = false
 	host.layer_view = 0
 	host.overview = false

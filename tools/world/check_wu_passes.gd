@@ -13,18 +13,21 @@ func run():
 	ready_game()
 	start_east()
 	prepare_boat()
-	from_port("街亭")
-	pass_gate(154, 80, "82")
-	pass_gate(25, -1, "00")
-	pass_gate(165, 77, "65")
+	from_port("祁山")
+	pass_town(169, 43, "84")
+	pass_town(173, 63, "90")
+	pass_town(185, 76, "R103-26")
+	pass_town(180, 81, "83")
+	pass_gate(168, 78, "65")
 	if not errors:
 		claim(38, 16, "70,2191", "真空枪")
 		claim(38, 16, "69,2191", "古锭刀")
-	pass_gate(48, 51, "00")
-	pass_gate(180, 81, "83")
-	if not errors:
-		visit(wu.voyage.COURIER)
-		pilot("汉中驿", false)
+	pass_gate(-1, 51, "00")
+	pass_town(154, 80, "82")
+	reboard(Vector2i(175, 102), Vector2i.DOWN)
+	dock_at(Vector2i(182, 110), Vector2i.DOWN)
+	pass_town(193, 123, "8E")
+	pass_town(119, 82, "4C")
 	pass_gate(114, 99, "V15-29-56")
 	if not errors:
 		leave()
@@ -36,8 +39,10 @@ func run():
 	pass_gate(119, 123, "9C")
 	if not errors:
 		leave()
-		embark()
-		from_port("五丈原")
+		reboard(Vector2i(125, 168), Vector2i.RIGHT)
+		from_port("祁山")
+		pass_town(199, 61, "9D")
+		pass_town(209, 78, "85")
 	pass_gate(212, 85, "67")
 	if not errors:
 		for i in 19:
@@ -58,8 +63,10 @@ func run():
 		print("return ", where())
 		check(cell() == Vector2i(212, 85), "石阵北门")
 	if not errors:
-		embark()
-		pilot("柴桑")
+		pass_town(209, 78, "85")
+		pass_town(199, 61, "9D")
+		reboard(Vector2i(169, 26), Vector2i.UP)
+		sail_to(Vector2i(304, 215))
 		go(309, 214, false, true)
 		step(Vector2.RIGHT)
 		pass_gate(343, 268, "27")
@@ -94,7 +101,7 @@ func run():
 func south():
 	if errors:
 		return
-	embark()
+	reboard(Vector2i(310, 214), Vector2i.LEFT)
 	from_port("巴城")
 	pass_gate(134, 204, "31")
 	if not errors:
@@ -135,7 +142,7 @@ func south():
 	pass_gate(68, 197, "2D")
 	pass_gate(7, 8, "S45-22")
 	if not errors:
-		check("蒋" in visit(67), "西山民居")
+		check(host.people.active.is_empty(), "蒋母已回家，西山民居不再加人")
 		reload_here()
 		leave()
 		leave()

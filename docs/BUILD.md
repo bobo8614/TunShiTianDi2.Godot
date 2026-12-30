@@ -27,6 +27,7 @@ godot --headless --path . --script res://tools/check_time_rift.gd -- --hant
 其余检查按用途放在 `tools/battle/`、`tools/world/`、`tools/story/`、`tools/audio/`、`tools/ui/` 和 `tools/rendering/`。例如，修改敌方决策后可以用日版的指令样本复测。
 
 ```sh
+godot --headless --path . --script res://tools/battle/check_enemy_ai.gd
 godot --headless --path . --script res://tools/battle/check_jp_orders.gd -- --jp-rev1
 godot --headless --path . --script res://tools/battle/check_damage_chain.gd
 godot --headless --path . --script res://tools/battle/check_battle_modifiers.gd
@@ -81,10 +82,10 @@ godot --path . --rendering-driver opengl3_angle --script res://tools/ui/check_ha
 
 ## Windows x64
 
-在 Godot 的“项目 → 导出”中选择 `Windows 1.0.5` 即可生成程序和同名 PCK。从命令行导出前，请先创建 `build/` 目录。
+在 Godot 的“项目 → 导出”中选择 `Windows 1.0.6` 即可生成程序和同名 PCK。从命令行导出前，请先创建 `build/` 目录。
 
 ```sh
-godot --headless --path . --export-release "Windows 1.0.5" build/game.exe
+godot --headless --path . --export-release "Windows 1.0.6" build/game.exe
 ```
 
 要生成附带说明和许可文件的压缩包，使用 Python 3.11 或更高版本运行打包脚本。

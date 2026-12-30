@@ -75,13 +75,18 @@ func new_game():
 	field.s.flags.chapter_one = Step.AUDIENCE
 	field.s.flags.recovery = 0
 	field.home_load = false
-	host.bgm.late_chapter = false
+	sync_march_music()
 	host.manual_zoom = false
 	host.paper.reset_camera()
 	host.people.alternate_id = -1
 	field.update_walk()
 	ui.xuzhou()
 	ui.change(ui.Mode.FIELD)
+
+
+func sync_march_music() -> void:
+	# 赤壁会审后进入原卡第四阶段。只更新选曲，保留当前的短曲和城内配乐。
+	host.bgm.late_chapter = Progress.cartridge_chapter(field.s) >= 4
 
 
 func has_map() -> bool:
@@ -1255,6 +1260,7 @@ func init_chapter_five(from_trial := false):
 	field.s.flags.recovery = 9
 	field.s.chapter = 5
 	field.s.flags.chapter_five = Five.Step.TALLY
+	sync_march_music()
 	roster.sync_story()
 	field.update_walk()
 	host.bgm.celebrate()

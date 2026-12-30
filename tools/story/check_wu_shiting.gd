@@ -6,18 +6,24 @@ func run():
 	ready_game()
 	start_east()
 	prepare_boat()
-	pilot("柴桑")
+	sail_to(Vector2i(304, 215))
 	go(309, 214, false, true)
 	step(Vector2.RIGHT)
 	check(not wu.progress.has("04"), "自行绕开水战")
 	enter(360, 222, "26")
+	enter(35, 4, "V2B-12-45")
+	visit(171)
+	check(page() == "offers" and field.current.extra.goods == field.army.db.shops[33], "柴桑东村屋内沿用本地货单")
+	field.close()
+	leave()
 	reload_here(3)
 	for path in ["先送", "后送", "不送"]:
 		check(records.restore(3), "独立分支 " + path)
 		var warn: bool = path != "不送"
-		check("车辙" in inspect(29, 5), "井沿只是提示")
-		check("井" in visit(156), "车夫的线索")
-		check("截粮" in inspect(29, 5), "军令")
+		if path == "后送":
+			check("井" in visit(156), "车夫的线索")
+		check("截粮" in inspect(29, 5) and wu.progress.intel == Stage.Intel.ORDER, "可直接查井取得军令")
+		check("空" in inspect(29, 5), "不可重复取军令")
 		if path == "先送":
 			dispatch()
 		check("断发" in visit(157), "周鲂断发")

@@ -801,6 +801,8 @@ func item_hint(item_id: int) -> String:
 		return item.name + "　基础" + ("攻击" if slot == 0 else "防御") + " +%d" % item.power
 	if item_id == 0x6c and army.state.flags.get("spring_water", false):
 		return item.name + "　已盛满高老庄的泉水，带回给黄石公"
+	if item_id == Army.Items.RAIN_BOOK and army.state.flags.has("wu"):
+		return item.name + "　夷陵见陆逊时，孔明可直接求雨"
 	if STORY_ITEM_HINTS.has(item_id):
 		return item.name + "　" + STORY_ITEM_HINTS[item_id]
 	if item_id in [0x58, 0x5b]:

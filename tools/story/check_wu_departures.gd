@@ -44,7 +44,7 @@ func approach_from_each_side(wave: String, intel: int):
 		check_departure(wave, before)
 		if village:
 			check(
-				(host.people.at_cell(wu.center(Vector2i(44, 9))) == null) == Stage.warned(wu.progress),
+				(host.people.at_cell(wu.center(wu.town.original_cell(wu.shiting.SCOUT))) == null) == Stage.warned(wu.progress),
 				"scout remains unless dispatched"
 			)
 		tested += 1

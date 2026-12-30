@@ -4,7 +4,7 @@ const SEEDS := 14
 const ASSIST := {
 	"01": {"water": Stage.Water.FLOODED},
 	"02": {"CC": true, "alarm": true, "watch": true},
-	"04": {"wind": true},
+	"04": {},  # 截鼓船取决于本场从哪艘船接战。
 	"05": {"WL": true, "ST": true, "intel": Stage.Intel.SENT},
 	"06": {"03": true, "banquet": true, "ST": true, "intel": Stage.Intel.SENT},
 	"ST": {"oath": true, "intel": Stage.Intel.SENT}
@@ -31,6 +31,7 @@ func run():
 					if help:
 						wu.progress.merge(ASSIST[key], true)
 					wu.wave = key
+					wu.drum_raid = key == "04" and help
 					wu.deploy()
 					var b = field.fight
 					var opening = wu.first_move()

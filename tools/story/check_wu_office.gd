@@ -1,5 +1,5 @@
 extends "res://tools/support/wu_journey.gd"
-## 从大殿调将、菜单存档到原武器店买入。旧档和东征中途记录互不串用。
+## 从樊城原编成所调将、菜单存档到原武器店买入。旧档和东征中途记录互不串用。
 
 
 func swap_member(id: int, joining: bool):
@@ -16,8 +16,6 @@ func swap_member(id: int, joining: bool):
 	press()
 	drain()
 	check((id in field.s.order) == joining, "transfer")
-	if id in [2, 3, 4]:
-		check((host.people.by_slot(474 + id) == null) == joining, "守军 " + str(id))
 	if not errors:
 		reload_here()
 
@@ -25,6 +23,14 @@ func swap_member(id: int, joining: bool):
 func run():
 	ready_game()
 	start_east()
+	check(not host.people.by_slot(42) and "孟津" in visit(479) and not ui.busy(), "洛阳大殿不另办编成")
+	prepare_boat()
+	from_port("樊城")
+	enter(241, 230, "44")
+	enter(15, 18, "S41-2")
+	if errors:
+		finish()
+		return
 	var outgoing = 0
 	for id in field.s.order:
 		if not Army.Deployment.locked(field.s, id):
@@ -34,6 +40,10 @@ func run():
 	if not errors:
 		swap_member(2, true)
 	if not errors:
+		reload_here(4)
+		visit_luoyang()
+		check(not host.people.by_slot(476), "编入后关羽不在殿内重复出现")
+		check(records.restore(4), "回樊城编成所")
 		swap_member(2, false)
 	if not errors:
 		swap_member(outgoing, true)
@@ -46,8 +56,18 @@ func run():
 	check(records.restore(1) and not wu.active, "before")
 	check(records.restore(10) and wu.active, "after")
 	if not errors:
+		visit_luoyang()
+		check(host.people.by_slot(476) != null, "关羽回殿")
 		shop_test()
 	finish()
+
+
+func visit_luoyang():
+	leave()
+	leave()
+	reboard(Vector2i(241, 226), Vector2i.UP)
+	return_to_luoyang()
+	enter(23, 9, "9A")
 
 
 func shop_test():
@@ -83,16 +103,24 @@ func shop_test():
 	check(page() == "offers" and 88 in field.current.extra.goods, "洛阳药铺")
 	field.close()
 	leave()
-	visit(353)
-	pilot("宛城", false)
-	step(host.facing[0])
+	check(not host.people.by_slot(353), "洛阳不另设驿卒")
+	visit(412)
+	check(not ui.busy() and code() == "8C", "原居民不弹换驿")
+	leave()
+	enter(279, 108, "1B")
+	leave()
+	embark()
+	from_port("宛城")
 	enter(253, 86, "17")
+	enter(19, 18, "R53-10")
+	check(not host.people.by_slot(42), "宛城空房不额外添加编成官")
+	leave()
 	for row in [
-		[5, 5, "R53-16", 43], [9, 18, "R53-14", 39], [19, 18, "R53-10", 42], [19, 22, "R53-12", 36]
+		[5, 5, "R53-16", 43], [9, 18, "R53-14", 39], [19, 22, "R53-12", 36]
 	]:
 		enter(row[0], row[1], row[2])
 		visit(row[3])
-		check(page() == {43: "offers", 39: "offers", 42: "shop", 36: "inn"}[row[3]], "宛城旧铺复业")
+		check(page() == {43: "offers", 39: "offers", 36: "inn"}[row[3]], "宛城旧铺复业")
 		if page() == "inn":
 			field.inn.line = 0
 		field.close()
@@ -101,6 +129,7 @@ func shop_test():
 	embark()
 	from_port("青州")
 	enter(353, 35, "18")
-	visit(39)
+	enter(22, 8, "0D")
+	visit(353)
 	check(page() == "offers" and 81 in field.current.extra.goods, "青州白马")
 	field.close()

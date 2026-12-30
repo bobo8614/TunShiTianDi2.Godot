@@ -9,7 +9,6 @@ var after_wu: Array
 var epilogue: Array
 var postwar: Dictionary
 var households: Dictionary
-var villages: Dictionary
 var chapters := {}
 var village: Dictionary
 var officers: Dictionary
@@ -35,7 +34,6 @@ func prepare():
 	epilogue = data.luoyang
 	postwar = data.postwar
 	households = data.households
-	villages = data.villages
 	for chapter in data.chapters:
 		chapters[chapter.key] = chapter
 	village = data.village

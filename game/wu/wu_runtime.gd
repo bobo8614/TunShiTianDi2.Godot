@@ -30,6 +30,8 @@ var between: bool:
 	get:
 		return active and progress.has("07A") and not progress.has("07B")
 var wave := ""
+# 只在本次接战中生效。旧档的借风、问潮标记不再影响先手。
+var drum_raid := false
 var chasing_lu := false
 var walking := false
 var _speakers := []
@@ -49,6 +51,7 @@ func setup(front):
 
 func reset_visit():
 	wave = ""
+	drum_raid = false
 	chasing_lu = false
 	walking = false
 	_speakers.clear()
@@ -92,7 +95,7 @@ func _depart():
 	residents.populate(ui.campaign.code)
 	town.populate(ui.campaign.code)
 	host.refresh()
-	speak([["刘备", "关羽、张飞、关兴都已交还守印，可从编成所调遣。"], ["军士", "洛阳西北，过荥阳关到孟津。岸边面水按确定唤船。上船自由掌舵，按确定可请船家领航。"]])
+	speak([["刘备", "关羽、张飞、关兴已交还守印。可到各城的编成所调遣。"], ["军士", "洛阳西北，过荥阳关到孟津。只能在渡口上下船，沿途须自行掌舵。"]])
 
 
 func talk(slot: int) -> bool:
@@ -124,7 +127,7 @@ func talk(slot: int) -> bool:
 		return true
 	if code in ["00", "01"] and slot == town.LU_XUN:
 		if ui.campaign.ferry.canal.riding:
-			quote("渡卒｜陆逊就在岸边。先在旁边靠岸，再去找他。")
+			quote("渡卒｜陆逊就在岸边。请从夷陵渡上岸，再去找他。")
 		else:
 			lure()
 		return true
@@ -141,9 +144,9 @@ func _palace_guard(slot: int):
 	elif slot == 476:
 		quote("关羽｜子敬答应的事，从不食言。" if progress.has("banquet") else "关羽｜若要赴江夏之会，算关某一个。")
 	elif slot == 477:
-		quote("张飞｜东征还缺人手？跟那边的军吏说一声，俺就来！")
+		quote("张飞｜东征还缺人手？去编成所说一声，俺就来！")
 	else:
-		quote("关兴｜出南门前，可找门边的驿卒备马。")
+		quote("关兴｜出城往西北，过荥阳关，再往北就是孟津渡。")
 
 
 func report_home():
@@ -165,7 +168,12 @@ func objective() -> String:
 	var local: String = quests.hint(ui.campaign.code)
 	if local.is_empty():
 		local = town.hint(ui.campaign.code)
-	return (local if local else Stage.hint(progress)) + " · 东征"
+	if local.is_empty():
+		# 暂缓接令的旧档也可能已乘过船，在洛阳接令时仍应指向孟津。
+		var at_start: bool = ui.campaign.code in ["9A", "8C", "1B"]
+		var departed: bool = ui.campaign.ferry.canal.riding or (not at_start and field.s.flags.has("moored"))
+		local = Stage.hint(progress, departed)
+	return local + " · 东征"
 
 
 func arrived(code: String):
@@ -217,8 +225,13 @@ func challenge_gate(key: String):
 	if key == "01":
 		lure()
 		return
-	if key == "03" and (progress.has("copy") or (progress.has("01") and progress.has("02"))):
-		var proof := "冀州那张放行牒……" if progress.has("copy") else "连木牌都找到了……"
+	# 取得印样可以直接交鲁肃辨认，冀州核印仍是可走的旧路线。
+	if key == "03" and (progress.has("seal") or progress.has("copy") or (progress.has("01") and progress.has("02"))):
+		var proof := "连木牌都找到了……"
+		if progress.has("copy"):
+			proof = "冀州那张放行牒……"
+		elif progress.has("seal"):
+			proof = "这印样正是孙家的私印。"
 		speak(
 			[["鲁肃", proof + "西门那夜的事，终究瞒不住。"], ["诸葛亮", "子敬，若想保住这本值宿簿，先把城门打开。"]],
 			func(): ask("独自赴席，请鲁肃开城？", _banquet, func(): challenge("03"))
@@ -246,9 +259,13 @@ func lure():
 	var rows: Array = chapter("01").intro.duplicate()
 	if progress.has("05"):
 		rows = [["陆逊", "要找船家那半块木牌？随我进城拿。"]]
+	if town.can_pray():
+		rows.append(["诸葛亮", "南街的柴垛浇过油。待我用六甲天书求一场雨。"])
+		speak(rows, func(): ask("求雨后追击陆逊？", town.flood.bind(true, chase_lu), func(): quote(chapter("01").no)))
+		return
 	if progress.water != Stage.Water.FLOODED:
-		var warning: Array = ["西街的老水工知道怎么破火。", "先借水船，或去东南求雨。", "水船到了，还得去东南开闸。"]
-		rows.append(["军士", "南街有油！" + warning[progress.water]])
+		var warning := "水船到了，还得去东南开闸。" if progress.water == Stage.Water.BOATS else "可去南郡借水船，在夷陵东南开闸。"
+		rows.append(["军士", "南街有油！" + warning])
 	speak(rows, func(): ask("随陆逊追入城中？", chase_lu, func(): quote(chapter("01").no)))
 
 
@@ -399,8 +416,9 @@ func challenge(key: String):
 	ask(c.prompt, func(): engage(key), func(): quote(chapter(key).no))
 
 
-func engage(key: String):
+func engage(key: String, intercept := false):
 	wave = key
+	drum_raid = key == "04" and intercept
 	if key == "02":
 		town.reveal_ambush()
 	if script(key).has("prelude"):
@@ -443,8 +461,8 @@ func opening_lines() -> Array:
 		lines = [["周泰", "援军没到？那就由我们守门！"]]
 	if wave == "02" and progress.has("CC"):
 		lines = [["吕蒙", "丁奉还没到？咱们先动手！"]]
-	if wave == "04" and progress.has("wind"):
-		lines = [["黄盖", "风向变了！割断火船，迎敌！"]]
+	if drum_raid:
+		lines = [["韩当", "鼓船被截，火船还没解缆！"], ["黄盖", "来不及了，快回船迎敌！"]]
 	if wave == "06" and (progress.has("banquet") or Stage.convoy(progress)):
 		lines = lines.duplicate()
 		if progress.has("banquet"):
@@ -457,7 +475,7 @@ func opening_lines() -> Array:
 func first_move() -> int:
 	if wave == "01" and progress.water == Stage.Water.FLOODED:
 		return Battle.Opening.NORMAL
-	if wave == "04" and progress.has("wind"):
+	if drum_raid:
 		return Battle.Opening.ALLIES
 	if (wave == "ST" and Stage.warned(progress)) or (wave == "02" and progress.has("alarm")):
 		return Battle.Opening.ALLIES
@@ -486,8 +504,8 @@ func battle_result():
 			else:
 				var news := "粮车被截在东村西口了！" if progress.has("ST") else "城东村的粮车还没到。"
 				rows.append(["军士", news + "先去护粮，或直接入殿？"])
-		if wave == "04" and progress.has("wind"):
-			rows = [["黄盖", "回风把火船全送回来了。撤！"]]
+		if drum_raid:
+			rows = [["黄盖", "一声鼓都没敲响……撤！"], ["军士", "前头便是柴桑渡。"]]
 		if wave == "03" and not voyage.blockade():
 			rows = rows.slice(0, 1)
 		if wave == "CC" and progress.has("02"):
@@ -520,6 +538,7 @@ func battle_result():
 func after_battle():
 	var key := wave
 	wave = ""
+	drum_raid = false
 	if field.fight.ended != "win":
 		if field.fight.ended == "lose":
 			ui.campaign.return_after_defeat(Cast.GROUP)

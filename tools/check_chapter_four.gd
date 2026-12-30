@@ -816,6 +816,8 @@ func flow():
 	check(army.bag_index(8, 0x71) >= 0 and 0x71 not in f.s.key_items, "book transferred to strategist")
 	# $8A5B 连环计后从柴桑北上，中途接赤壁。
 	warp("00", 304, 218)
+	check(app.bgm.field_track() == 1, "early march before Chibi")
+	check(f.records.write(3), "save before Chibi")
 	walk(Vector2i.UP)
 	finish_crossing(Vector2i(304, 180))
 	app.refresh()
@@ -917,6 +919,17 @@ func flow():
 	if "--rift" in OS.get_cmdline_user_args():
 		for id in c.Rift.CHAISANG:
 			check(id in f.s.reserve, "three guests survive trial " + str(id))
+	check(app.bgm.celebrating, "chapter celebration after trial")
+	app.bgm.return_to_map()
+	app.backtrack()
+	check(c.code == "38" and app.bgm.current_track == 7, "Jiangxia city music")
+	app.backtrack()
+	check(c.code == "00" and app.bgm.current_track == 2, "late march leaving Jiangxia")
+	# 旧版赤壁后仍把 late 存成 false。交替读档时应由各自的剧情进度选曲。
+	app.bgm.late_chapter = false
+	check(f.records.write(4), "save with stale march flag")
+	check(f.records.restore(4) and app.bgm.current_track == 2, "late march from old save")
+	check(f.records.restore(3) and app.bgm.current_track == 1, "early march after loading pre-Chibi save")
 
 
 func defeat_flow():
@@ -979,6 +992,7 @@ func defeat_flow():
 	record(4)
 	check(f.s.flags.get("chibi_ode_seen", false), "remember the banquet after a loss and reload")
 	warp("00", 304, 218)
+	check(app.bgm.current_track == 1, "early march after Chibi defeat")
 	walk(Vector2i.UP)
 	finish_crossing(Vector2i(304, 180))
 	approach()

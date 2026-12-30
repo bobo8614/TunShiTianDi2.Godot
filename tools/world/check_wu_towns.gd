@@ -1,6 +1,7 @@
 extends "res://tools/support/wu_journey.gd"
 var roles := 0
 var counters := 0
+var offices := 0
 var reach := 0
 var doors := 0
 var visited := {}
@@ -51,6 +52,7 @@ func run():
 		paths.clear()
 		roles = 0
 		counters = 0
+		offices = 0
 		reach = 0
 		doors = 0
 		treasures = 0
@@ -95,7 +97,8 @@ func run():
 			if int(host.maps[host.index].kind) in [4, 8] and host.people.active.is_empty():
 				continue
 			audit(key, k, trail)
-		check(roles > 600 and counters >= 175 and reach == doors and doors >= 350, "城内房门和居民")
+		check(offices == 16 and counters == 176, "16 处原版编成所及全部柜台")
+		check(reach == doors and doors >= 350 and treasures >= 77, "城内房门和宝物")
 		print(
 			"TOWNS phase ",
 			i,
@@ -156,9 +159,8 @@ func audit(key: String, k: String, trail: Array):
 			seen[pt] = true
 	var indoor = entry.kind in [4, 8]
 	var has_home = not host.people.active.is_empty()
-	if not has_home and not indoor and entry.name in ["村落", "民居", "城内", "邪马台民房", "营帐", "山寨营帐"]:
-		note(key, k, "无人 " + entry.name)
-	if has_home:
+	# 原本的空屋允许留空。没有居民也要检查宝物和通行。
+	if not indoor or has_home:
 		for target in field.army.db.chests.keys() + field.army.db.hidden.keys():
 			var pair = target.get_slice("@", 0).split(",")
 			var coord = Vector2i(int(pair[0]), int(pair[1]))
@@ -175,10 +177,31 @@ func audit(key: String, k: String, trail: Array):
 				note(key, k, "取不到宝物 " + str(search_at))
 	if host.people.occupied(host.pos):
 		note(key, k, "overlap " + str(start))
+	if k in ["26", "37", "38", "41", "42", "9B", "3A", "9A"] and wu.active and not (k == "37" and wu.between):
+		# 剧情走位和伏兵退场另测。平时不在原有街道、宫殿之外再造人群。
+		for resident in host.people.active:
+			var row: Dictionary = host.people.cast[resident.id]
+			check(k in row.codes and resident.home == host.people.home_point(row), "原版站位 " + key + str(resident.id))
 	if exits == 0 and (has_home or not indoor):
 		note(key, k, "no exit " + str(start) + " reach " + str(todo.size()))
-	if k in wu.residents.TRADERS and not host.people.by_slot(39) and phase > 0:
-		note(key, k, "trader missing")
+	if k in ["10", "4C", "8E", "90", "83", "8C"]:
+		check(host.people.by_slot(353) == null, "不在街上增加驿卒 " + key)
+	var clerk = host.people.by_slot(42)
+	var original: Dictionary = host.people.cast[42]
+	check((clerk != null) == (k in original.codes), "仅在原版编成所出现店员 " + key)
+	if clerk:
+		offices += 1
+		check(clerk.cell == host.people.home_point(original), "编成店员原位 " + key)
+	if key in ["8C/7/7", "8C/7/24", "8C/27/24", "02/25/9", "26/19/4", "37/5/31", "2D/7/8"]:
+		check(not has_home, "保留空屋 " + key)
+	if key == "P37-5/41/19":
+		var monk = host.people.by_slot(100)
+		check(monk != null and monk.cell == host.people.home_point(host.people.cast[100]), "镇国寺原位")
+	if k in ["18", "26", "28"]:
+		check(not host.people.by_slot(39), "街上不另设道具商 " + k)
+	var seller: int = wu.residents.ITEM_SELLERS.get(key, -1)
+	if seller >= 0:
+		check(host.people.by_slot(seller) != null, "屋内卖货居民 " + key)
 	for actor in host.people.active:
 		roles += 1
 		var at := Vector2i(actor.cell / 16.)
@@ -190,6 +213,7 @@ func audit(key: String, k: String, trail: Array):
 			note(key, k, "cannot reach %s%s %s from %s" % [actor.id, actor.data.name, at, start])
 		if (
 			host.tile_flag(at) not in range(8)
+			and not (k == "94" and actor.id == 353 and at == wu.town.original_cell(463))
 			and actor.id in [353, 354, 42, 218]
 			and (actor.data.has("postwar") or actor.id == 354)
 		):
@@ -208,7 +232,9 @@ func audit(key: String, k: String, trail: Array):
 			continue
 		ui.campaign.dialogue = false
 		press()
-		if actor.data.counter:
+		if actor.id == seller:
+			verify_service(key, k, 39)
+		elif actor.data.counter:
 			verify_service(key, k, actor.id)
 		elif ui.mode == ui.Mode.TALK:
 			var line: String = "".join(ui.pages).replace("\n", "")

@@ -19,7 +19,6 @@ var intercepted: bool:
 
 func populate():
 	host.people.clear_residents()
-	wu.residents.place_trader("26")
 	for p in script_data.points:
 		if p.actor == ZHOU and (returning or intercepted):
 			continue
@@ -139,14 +138,12 @@ func _carter(p: Dictionary):
 			wu.quote("老车夫｜方才一个年轻军爷从这儿跑过去，一转眼就翻过了山梁。")
 
 
-# 面向原图井口按确认。听过车夫的话才知道该揭哪块石片。
+# 车夫只提供方向。先查井沿或先听提示都能拿到同一份军令。
 func investigate() -> bool:
 	if returning or intercepted or Vector2i((host.pos + host.facing[0] * 16.) / 16.) != WELL:
 		return false
 	match progress.intel:
-		Stage.Intel.NONE:
-			wu.quote("旁白｜井边尽是车辙。西头赶车的老人正往这儿张望。")
-		Stage.Intel.TIP:
+		Stage.Intel.NONE, Stage.Intel.TIP:
 			wu.speak(script_data.find, func(): progress.intel = Stage.Intel.ORDER)
 		_:
 			wu.quote("旁白｜石片下已经空了。")

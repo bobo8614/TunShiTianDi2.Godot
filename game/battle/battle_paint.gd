@@ -721,7 +721,7 @@ func _combat_item_hint(k: int) -> String:
 		0x71:
 			return "孔明在赤壁借东南风"
 		0x6a:
-			return "孔明在葫芦谷求雨灭火"
+			return "见陆逊时可先求雨再追击" if army.state.flags.has("wu") else "孔明在葫芦谷求雨灭火"
 		0x77:
 			return "樊城迎战吕布时打开"
 		0x3f:

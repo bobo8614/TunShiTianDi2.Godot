@@ -1181,8 +1181,6 @@ const Regions = preload("res://game/wu/wu_regions.gd")
 
 func town_data() -> Dictionary:
 	var site: int = host.people.town
-	if ui.wu.unlocked and ui.campaign.code in ui.wu.residents.TRADERS:
-		site = int(host.maps[host.index].source)
 	var town: Dictionary = army.db.town[site]
 	if ui.wu.unlocked:
 		town = Regions.market(town, site)
@@ -1714,7 +1712,7 @@ func begin_combat(group: int, from_inn := false):
 	fight.xp_mult = xp_mult
 	fight.gold_mult = gold_mult
 	var event: String = ui.wu.wave if ui.wu.is_event(group) else ""
-	if event == "04" and ui.wu.progress.has("wind"):
+	if event == "04" and ui.wu.drum_raid:
 		event = ""
 	ui.battlefield.present(host, scene, event)
 	if from_inn:

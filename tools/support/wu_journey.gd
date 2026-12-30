@@ -245,6 +245,8 @@ func near(goal: Vector2i, beside := false, water := false) -> Array:
 			if q != goal or beside:
 				var flag: int = host.tile_flag(q)
 				if water:
+					if q in wu.voyage.STRAITS or (host.island_view and not host.YAMATAI_AREA.has_point(q)):
+						continue
 					if flag != 10 or (wu.voyage.patrol() and q in wu.voyage.FLEET):
 						continue
 				elif flag < 0 or flag >= 8 or host.doors.has(q + base):
@@ -334,25 +336,48 @@ func leave():
 	check(false, "找不到出口 " + before)
 
 
-func pilot(label: String, by_ship := true, lantern := true):
-	var path := [label]
-	for i in 5:
-		for parent in wu.voyage.REGIONS:
-			if path[0] in wu.voyage.REGIONS[parent]:
-				if not parent:
-					if by_ship:
-						check(ui.campaign.ferry.canal.riding, "领航起点 " + where())
-						host.gate_delay = 0.
-						press()
-					for target in path:
-						select(target)
-					if page() == "confirm":
-						select("是" if lantern else "否")
-					check(not ui.busy() and host.index < 2, "领航 " + label + " " + where())
-					return
-				path.push_front(parent)
-				break
-	check(false, "找不到航线 " + label)
+# 测试准备：单测隔开的内河、城镇与海图边界时才单独摆放初始队伍。
+# 正式游戏没有目的地菜单。航线测试由 go() 逐格走水面，不调用此函数。
+func place_world(at: Vector2i, island: bool, aboard: bool):
+	field.s.flags.overseas = island
+	host.history.clear()
+	if host.index >= 2:
+		host.open_map(host.by_code["00"], true)
+	host.pos = wu.center(at)
+	host.sync_world_view()
+	host.people.reset(host, host.maps[host.index])
+	var canal = ui.campaign.ferry.canal
+	canal.riding = aboard
+	canal.moored = host.pos if aboard else Vector2.ZERO
+	host.bgm.set_aboard(aboard)
+	host.form_up(Vector2.DOWN, true)
+	host.blocked_direction = Vector2.ZERO
+	host.gate_delay = 0.
+	host.refresh()
+	check((host.tile_flag(at) == 10) == aboard, "起点水陆 " + str(at))
+
+
+func sail_to(at: Vector2i):
+	if errors:
+		return
+	check(ui.campaign.ferry.canal.riding, "已登船 " + where())
+	go(at.x, at.y, false, true)
+	check(cell() == at and ui.campaign.ferry.canal.riding and not ui.busy(), "手动航行 " + where())
+
+
+func dock_at(at: Vector2i, direction: Vector2i):
+	sail_to(at)
+	if errors:
+		return
+	step(Vector2(direction))
+	check(not ui.campaign.ferry.canal.riding and cell() == at + direction and not ui.busy(), "手动靠岸 " + where())
+
+
+func return_to_luoyang():
+	dock_at(wu.voyage.HARBORS["洛阳孟津"], Vector2i.DOWN)
+	enter(279, 108, "1B")
+	leave()
+	enter(287, 121, "8C")
 
 
 func embark():
@@ -371,7 +396,7 @@ func embark():
 			if q in seen or host.people.occupied(wu.center(q)):
 				continue
 			var flag: int = host.tile_flag(q)
-			if flag == 10 and q not in wu.voyage.FLEET:
+			if flag == 10 and q not in wu.voyage.FLEET and wu.voyage.at_dock(here, q):
 				if go(here.x, here.y):
 					host.gate_delay = 0.
 					host.facing[0] = Vector2(d)
@@ -398,10 +423,69 @@ func prepare_boat():
 
 
 func from_port(harbor: String):
-	pilot(harbor)
-	if ui.campaign.ferry.canal.riding:
-		step(host.facing[0])
-		check(not ui.campaign.ferry.canal.riding, "靠岸 " + harbor + " " + where())
+	if errors:
+		return
+	if harbor == "邪马台" and not host.island_view:
+		sail_to(wu.voyage.MAINLAND)
+		step(Vector2.DOWN)
+		check(host.island_view, "过海到邪马台")
+	elif harbor != "邪马台" and host.island_view:
+		sail_to(wu.voyage.ISLAND)
+		step(Vector2.DOWN)
+		check(not host.island_view, "过海回大陆")
+	var at: Vector2i = wu.voyage.HARBORS[harbor]
+	if harbor == "柴桑" and wu.voyage.blockade():
+		dock_at(wu.voyage.REED_PORT, Vector2i.RIGHT)
+		return
+	# 襄阳城边是内湖，从江面走原版汉水渡口。
+	if harbor == "襄阳":
+		at = Vector2i(163, 181)
+	for d in [Vector2i.DOWN, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]:
+		if wu.voyage.at_dock(at + d, at):
+			dock_at(at, d)
+			return
+	check(false, "渡口没有岸格 " + harbor)
+
+
+# 这些航段中间有陆路和山道，不能以港口之间瞬移代替。
+func pass_town(x: int, y: int, place: String):
+	if errors:
+		return
+	enter(x, y, place)
+	if not errors:
+		leave()
+
+
+func shu_to_hanzhong():
+	pass_town(119, 123, "9C")
+	pass_town(114, 112, "P61-28")
+	if not errors:
+		enter(119, 110, "68")
+		enter(80, 21, "00")
+	pass_town(114, 99, "V15-29-56")
+
+
+func hanzhong_to_boat():
+	pass_town(114, 99, "V15-29-56")
+	if not errors:
+		enter(122, 110, "68")
+		enter(-1, 21, "00")
+	pass_town(114, 112, "P61-28")
+	pass_town(119, 123, "9C")
+	if not errors:
+		go(125, 168)
+		step(Vector2.RIGHT)
+		drain()
+		check(ui.campaign.ferry.canal.riding and cell() == Vector2i(126, 168), "涪水渡登船")
+
+
+func reboard(shore: Vector2i, d: Vector2i):
+	if errors:
+		return
+	if go(shore.x, shore.y):
+		step(Vector2(d))
+		drain()
+		check(ui.campaign.ferry.canal.riding and cell() == shore + d, "重新登船 " + str(shore))
 
 
 func refill():
@@ -447,7 +531,8 @@ func begin_fight(name: String) -> bool:
 	if name == "ST":
 		check(fight.initiative_bonus == Stage.warned(wu.progress), "夹石军令提前送达")
 	if name == "04":
-		check(fight.initiative_bonus == wu.progress.has("wind"), "回风后的先手")
+		check(fight.initiative_bonus == wu.drum_raid, "西侧截鼓船先手")
+		check((ui.battlefield.scenario == "04") == (not wu.drum_raid), "未击鼓时不点火")
 	print(
 		"BATTLE ",
 		name,

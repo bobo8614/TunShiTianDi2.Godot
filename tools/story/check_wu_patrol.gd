@@ -20,12 +20,15 @@ func run():
 	var b = field.fight
 	var regions_seen := {}
 	for label in ["洛阳孟津", "青州", "徐州", "成都", "陈仓", "夷陵", "武陵", "邪马台", "柴桑"]:
-		pilot(label)
-		if label == "柴桑":
-			go(309, 214, false, true)
-			step(Vector2.RIGHT)
-		elif label != "洛阳孟津":
-			step(host.facing[0])
+		# 地方兵表逐点取样，实际航程在 crossing 和各条剧情的逐格输入中验证。
+		var berth: Vector2i = wu.voyage.REED_PORT if label == "柴桑" else wu.voyage.HARBORS[label]
+		place_world(berth, label == "邪马台", true)
+		if label != "洛阳孟津":
+			for delta in STEPS:
+				if wu.voyage.at_dock(berth + delta, berth):
+					step(Vector2(delta))
+					break
+			check(not ui.campaign.ferry.canal.riding, "靠岸 " + label)
 		var state = field.s.duplicate(true)
 		field._deploy_local(-1)
 		var region: int = b.patrol_area.region
