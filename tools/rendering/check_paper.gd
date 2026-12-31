@@ -1522,29 +1522,38 @@ func check_grass_corner(cell: Vector2i):
 	host.refresh()
 
 
-# 周仓山寨西北角的前三格恰好在前景崖顶的投影后面。对照关闭崖顶的同帧土路。
-func check_camp_road():
-	host.open_map(host.by_code["06"])
-	host.place_test(18, 6)
+# 取三套图块库中紧贴崖边的实际通行格，与单独关闭崖顶的同帧地面比较。
+func check_cliff_roads():
+	var roads := [
+		["06", 18, 6], ["P61-16", 4, 10], ["09", 3, 16], ["2D", 8, 13],
+		["P49-18", 1, 24], ["P61-10", 5, 12], ["P60-20", 3, 28],
+		["31", 2, 42], ["32", 2, 42]
+	]
 	host.unlit = true
 	host.fly = true
-	for pitch in [.54, .66, .87]:
-		stage.pitch = pitch
-		host.refresh()
-		for i in 3: await RenderingServer.frame_post_draw
-		var actual := root.get_texture().get_image()
-		var ground: ShaderMaterial = stage.backdrop.material
-		var rise: float = ground.get_shader_parameter("cliff_rise")
-		check(rise > 0., "camp cliff active")
-		ground.set_shader_parameter("cliff_rise", 0.)
-		for i in 2: await RenderingServer.frame_post_draw
-		var reference := root.get_texture().get_image()
-		ground.set_shader_parameter("cliff_rise", rise)
-		for x in [18, 19, 20]:
-			var at := Vector2(x + .5, 6.5)
-			check(host.valid(at * 16.) and not host.valid(Vector2(18.5, 7.5) * 16.), "camp collision")
-			var point := Vector2i(stage.project(at + Vector2(0, .25)))
-			check(actual.get_pixelv(point) == reference.get_pixelv(point), "camp road %s at %s" % [x, pitch])
+	for row in roads:
+		host.open_map(host.by_code[row[0]])
+		host.place_test(row[1], row[2])
+		host.fly = true
+		check(host.valid(host.pos) and not host.valid(host.pos + Vector2.DOWN * 16.), "road above cliff")
+		for pitch in [.54, .66, .87]:
+			stage.pitch = pitch
+			host.refresh()
+			for i in 3:
+				await RenderingServer.frame_post_draw
+			var actual := root.get_texture().get_image()
+			var ground: ShaderMaterial = stage.backdrop.material
+			var rise: float = ground.get_shader_parameter("cliff_rise")
+			check(rise > 0., "cliff active")
+			ground.set_shader_parameter("cliff_rise", 0.)
+			for i in 2:
+				await RenderingServer.frame_post_draw
+			var reference := root.get_texture().get_image()
+			ground.set_shader_parameter("cliff_rise", rise)
+			for dx in (3 if row[0] == "06" else 1):
+				var at := Vector2(row[1] + dx + .5, row[2] + .75)
+				var point := Vector2i(stage.project(at))
+				check(actual.get_pixelv(point) == reference.get_pixelv(point), "road %s at %s" % [at, pitch])
 	host.fly = false
 	host.unlit = false
 	stage.reset_camera()
@@ -1601,7 +1610,7 @@ func inspect_passes():
 		"pass coverage " + str([count, ridges, houses, posts])
 	)
 	print("PASS MAPS cliffs ", ridges, " corners ", count, " timber posts ", posts, " on ", houses, " maps")
-	await check_camp_road()
+	await check_cliff_roads()
 	for code in ["31", "32"]:
 		host.open_map(host.by_code[code])
 		host.unlit = true

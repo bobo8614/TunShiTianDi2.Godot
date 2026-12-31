@@ -3536,7 +3536,7 @@ func stone_exit():
 		walk(D)
 	for i in 20:
 		walk(R)
-	check(cell() == Vector2i(73, 34), "twenty + twenty")
+	check(cell() == Vector2i(73, 34), "nineteen south, twenty east")
 	walk(D)
 	walk(D)
 	check(c.code == "00" and cell() == Vector2i(215, 88), "stone exit")

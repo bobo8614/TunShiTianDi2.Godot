@@ -9,7 +9,7 @@ enum Step {PANGTONG, XISHU, SHU, LUOFENG, YAN, MIANZHU, HANZHONG, BEIFA, JIETING
 const GOALS := [
 	"新野 · 水镜荐凤雏",
 	"襄阳 · 张松献地图",
-	"涪水关 · 收服马超",
+	"涪水大殿 · 拜见刘璋",
 	"落凤坡 · 凤雏殒命",
 	"巴城 · 严颜老将军归顺",
 	"绵竹雒城 · 张任殉节",

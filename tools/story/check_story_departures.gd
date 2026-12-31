@@ -171,6 +171,43 @@ func hall_exit(slot: int, hero: Vector2i, cue: String):
 	print("HALL EXIT ", cue, " ", hero, " ", steps)
 
 
+func shore_exit(hero: Vector2i):
+	inject([11, 3], 99)
+	f.s.chapter = 5
+	f.s.flags.chapter_five = c.Five.Step.WULING
+	f.s.flags.done_48 = true
+	app.open_map(app.by_code["V3D-16-25"])
+	var gong = app.people.by_slot(251)
+	check(gong != null, "Gong Zhi on the cape")
+	if not gong:
+		return
+	app.pos = Vector2(hero) * 16. + Vector2(8, 8)
+	app.form_up((gong.cell - app.pos).normalized(), true)
+	app.refresh()
+	ui.talk()
+	pages()
+	check(f.current.get("id", "") == "confirm", "Gong Zhi offer")
+	key(KEY_Z)
+	for i in 20:
+		if ui.mode != ui.Mode.TALK:
+			break
+		ui.advance_page()
+	var path = c.walk_scene
+	check(ui.mode == ui.Mode.APPROACH and path.paths.size() == 1, "Gong Zhi departs")
+	if path.paths.size() != 1:
+		return
+	var steps: String = path.paths[0][1]
+	var point: Vector2 = gong.cell
+	for direction in steps:
+		point += Vector2(Exit.DELTA[direction]) * 16.
+		check(app.valid(point), "Gong Zhi crosses blocked terrain " + str(point))
+	check(Exit.outside(app, Vector2i(point / 16.)), "Gong Zhi walks out of view")
+	approach()
+	check(cell() == hero and not ui.busy() and not app.people.by_slot(251), "return control on shore")
+	check(f.s.flags.get("gong_pledged", false) and "吊桥" in c.goal(), "bridge after shore")
+	print("SHORE EXIT ", hero, " ", steps)
+
+
 func run():
 	AudioServer.set_bus_mute(0, true)
 	app = load("res://game/main.tscn").instantiate()
@@ -205,5 +242,7 @@ func run():
 		hall_exit(138, Vector2i(21, 18), "raid")
 		hall_exit(139, Vector2i(13, 5), "cai")
 		hall_exit(139, Vector2i(16, 5), "cai_right")
+		shore_exit(Vector2i(2, 10))
+		shore_exit(Vector2i(3, 9))
 	print("STORY DEPARTURES ", checks, " checks, ", failures, " failures")
 	quit(int(failures > 0))

@@ -75,6 +75,10 @@ func setup(host):
 		var row: Dictionary = cast[i]
 		if int(row.rom) == 0x69439:
 			row.name = "胡华"
+		# 天水街头问渡航书的居民借用刘璋的行走图，不能带出涪水殿内的姓名和头像。
+		if int(row.rom) == 0x6a30b:
+			row.name = "居民"
+			row.face = -1
 		if int(row.id) in Names.TEXT_ONLY:
 			row.face = -1
 		if row.name != "居民" and (not by_name.has(row.name) or int(row.face) >= 0):

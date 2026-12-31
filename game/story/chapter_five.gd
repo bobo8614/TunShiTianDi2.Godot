@@ -3,7 +3,7 @@ const Choices = preload("res://game/story/story_choices.gd")
 const Paths = preload("res://game/world/story_paths.gd")
 # 日版 $AC56、$AC97 只检查和收走西洞的剧情弓。同名武器的编号是 $46。
 const OFFERING_BOW := 0x78
-## 平定荆襄。原卡 stage-4（兵力表 3 沿用，$6010=4）：彝陵、襄阳、兵符、南郡破曹仁、
+## 平定荆襄。原卡 stage-4（兵力表 3 沿用，$6010=4）：夷陵、襄阳、兵符、南郡破曹仁、
 ## 樊城吕布与锦囊之计、零陵桂阳武陵长沙四郡、吕布叛亡、新野会盟收马良马谡。
 ## 阶段编号写入 flags.chapter_five。
 enum Step {
@@ -234,7 +234,7 @@ static func speak(
 				return [["say", "36c"], ["say", "36d"], ["say", "36e"], ["battle", 50]]
 		"P25-16", "V3D-16-25":
 			if id == 56 and not flags.get("gong_pledged", false):
-				# $AA41 从南面交谈到 $D0，东面交谈到 $C0，均先走五格。
+				# 保留原卡起步方向。到 (11,10) 后交给路网寻路，避免穿入东侧树林再折回。
 				return [
 					["say", "350"],
 					[
@@ -243,7 +243,7 @@ static func speak(
 						[
 							["say", "351"],
 							["say", "352"],
-							["march_out", [[251, [0x76a4e, 0x76a5b, 0x76a62], false]]],
+							["march_out", [[251, "RRRRRDRRRR", false]]],
 							["flag", "gong_pledged"]
 						],
 						"350"

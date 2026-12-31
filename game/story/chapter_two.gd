@@ -241,7 +241,8 @@ static func speak(step: int, view: String, code: String, id: int, party, rom := 
 					if not flags.get("wen_joined", false):
 						return [["say", "12c"]]
 					if not flags.get("wen_fallen", false):
-						return [["say", "12f"]]
+						# 12F 同时是拒绝文丑入队时的挽留，袁绍复谈单独署名。
+						return [["line", "袁绍：拜托了"]]
 					# $56D9：投书 → $EC42 快照刘备队、$ECF1 换关羽队（bank E）。
 					return [
 						["say", "13c"],

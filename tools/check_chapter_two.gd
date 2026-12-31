@@ -640,6 +640,10 @@ func flow():
 				return
 			f.current.pos = 1
 			key(KEY_Z)
+			check(
+				ui.mode == ui.Mode.TALK and ui.portrait.texture == app.people.portrait(89),
+				"Wen Chou speaks on refusal"
+			)
 			pages()
 			check(
 				f.s.order == [1, 7] and app.people.by_role(33) != null and f.current.id == "confirm",

@@ -42,8 +42,10 @@ func boundary():
 		if f.fight.reinforcement_page:
 			if f.fight.fixed == 23 and f.fight.round_no == 4:
 				check(
-					f.fight.step() and f.fight.reinforcement_page and f.fight.message == "奉军师将令，前来接应！",
-					"second page from Guan Ping"
+					f.fight.actor.id == 9
+					and f.fight.message.replace("　", "") == "关平：关平……周仓全力相助"
+					and f.fight.reinforcement_lines.is_empty(),
+					"Guan Ping gives the joint reinforcement report on a single page"
 				)
 			if f.fight.fixed == 67:
 				check(f.fight.step() and f.fight.actor.id == 8, "Kongming speaks after relief announcement")
@@ -129,12 +131,12 @@ func transfer_checks():
 	setup_party(3, c.Three.Step.XINYE, [7, 9])
 	for k in [0, 1]:
 		office(k)
-		reply("还没有登记在册的武将。")
+		reply(c.text_for("58"))
 	army.member(7).hp = 1
 	army.member(9).hp = 0
 	office(2)
 	choose_officer(7)
-	reply("遵命。\f陈登离开了队伍。")
+	reply(c.text_for("60") + "\f陈登离开了队伍。")
 	office(2)
 	choose_officer(9)
 	reply("没有" + army.who(9) + "将军，\n就无法继续上路了。")
@@ -145,14 +147,14 @@ func transfer_checks():
 	reply(c.text_for("48"))
 	office(1)
 	choose_officer(7)
-	reply("遵命。\f陈登加入了队伍。")
+	reply(c.text_for("60") + "\f陈登加入了队伍。")
 	check(army.member(7).hp == army.maximum(7), "living officer returns at full strength")
 	office(2)
 	choose_officer(9)
-	reply("遵命。\f" + army.who(9) + "离开了队伍。")
+	reply(c.text_for("60") + "\f" + army.who(9) + "离开了队伍。")
 	office(1)
 	choose_officer(9)
-	reply("遵命。\f" + army.who(9) + "加入了队伍。")
+	reply(c.text_for("60") + "\f" + army.who(9) + "加入了队伍。")
 	check(army.member(9).hp == 0, "fallen officer stays fallen")
 
 
@@ -177,7 +179,7 @@ func order_party(ids: Array):
 func office_change(id: int, joining: bool):
 	office(1 if joining else 2)
 	choose_officer(id)
-	reply("遵命。\f" + army.who(id) + ("加入了队伍。" if joining else "离开了队伍。"))
+	reply(c.text_for("60") + "\f" + army.who(id) + ("加入了队伍。" if joining else "离开了队伍。"))
 
 
 # 重排、编成和存读档都不能把阵法当成临时展示状态。
@@ -566,7 +568,7 @@ func flow():
 	for id in [9, 12, 123]:
 		office(1)
 		choose_officer(id)
-		reply("遵命。\f" + army.who(id) + "加入了队伍。")
+		reply(c.text_for("60") + "\f" + army.who(id) + "加入了队伍。")
 	office(1)
 	reply(c.text_for("457"), "457")
 	check(f.s.order == [15, 3, 9, 12, 123], "Shu five slots")

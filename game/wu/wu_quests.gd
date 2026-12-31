@@ -62,7 +62,7 @@ func hint(code: String) -> String:
 			if progress.has("WL") and can_claim("bow"):
 				return "长沙东南找弓匠"
 			if progress.has("bells") and not progress.has("WL") and not progress.has("06"):
-				return "武陵村访锦帆"
+				return "武陵城东北 · 武陵村访锦帆"
 		"4E", "4C", "4B", "57", "94", "93", "86":
 			if progress.has("shipment") and not progress.has("plans"):
 				return "河坝守闸人处取图"
@@ -222,7 +222,7 @@ func _convoys(code: String, room: String, id: int, at_war: bool) -> bool:
 		)
 	):
 		progress.bells = true
-		wu.quote("船户｜甘宁还扣着几条粮船，就在武陵村东头。" if progress.has("05") else "船户｜甘宁劫粮，藏在武陵村东头。截住粮船，柴桑就少一员守将！")
+		wu.quote("船户｜甘宁还扣着几条粮船，就在武陵村东头。" if progress.has("05") else "船户｜武陵城东北有座武陵村，甘宁就藏在村东头。截住粮船，柴桑就少一员守将！")
 	else:
 		return false
 	return true

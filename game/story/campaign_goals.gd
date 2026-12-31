@@ -320,12 +320,12 @@ static func _jieting(flags: Dictionary, roster) -> String:
 
 static func _wuzhang(flags: Dictionary, roster) -> String:
 	if flags.get("lu_dispatch", false) and not flags.get("lu_report", false):
-		return "鲁城北 · 接应报信人"
+		return "鲁城东北的葫芦谷 · 接应报信人"
 	if not flags.get("lu_audience", false):
 		return "鲁城大殿 · 拜见刘备"
 	if flags.get("wei_done", false) and not flags.get("spell_done", false):
 		if flags.get("tea3", false) and not roster.carries(0x6d):
-			return "鲁城 · 访茶商取茶具"
+			return "鲁城东南 · 访老人取茶具"
 		if flags.get("tea2", false) and not flags.get("spring_water", false):
 			return "高老庄 · 取泉水"
 		if flags.get("tea1", false) and not flags.get("tea2", false) and not roster.carries(0x6b):

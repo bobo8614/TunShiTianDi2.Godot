@@ -189,6 +189,7 @@ func intercept():
 	from_port("武陵")
 	enter(268, 287, "9B")
 	check("粮船" in visit(488), "锦帆")
+	check("东北" in wu.quests.hint("47") and "武陵村" in wu.quests.hint("47"), "武陵城东北访锦帆")
 	visit(wu.quests.GAN_NING)
 	encounter("WL")
 	if errors:

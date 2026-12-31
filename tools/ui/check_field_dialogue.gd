@@ -82,7 +82,7 @@ func sample(k: String, body: String, pixel: bool):
 		check(
 			ui.words.get_line_count() <= 3 and ui.words.text.length() > 0, "rows " + tag + " " + ui.words.text
 		)
-		if k in ["12f", "7d3"]:
+		if k in ["7d3", "303"] or (k == "31e" and n == 0) or (k == "181" and n == expected.size() - 1):
 			check(
 				not ui.portrait.visible and not ui.box.portrait_frame.visible and ui.words.text == line,
 				"no borrowed portrait " + tag
@@ -126,8 +126,20 @@ func check_forms_of_address():
 	for key in thanks:
 		check(c.text_for(key) == thanks[key], "shared reply " + key)
 	check(
-		c.text_for("12f") == "袁绍：拜托了" and c.text_for("12d").begins_with("文丑："),
-		"Yuan Shao after recruiting Wen Chou"
+		c.text_for("12f") == "文丑：拜托了" and "报仇雪耻" in c.text_for("12d"),
+		"Wen Chou asks again before joining"
+	)
+	check(
+		c.text_for("6b5").begins_with("傅干：") and c.text_for("5c6").begins_with("廖化："),
+		"distinct speakers for a shared reply"
+	)
+	check(
+		"正北" in c.text_for("42f") and "正南" in c.text_for("451") and "葭萌关" in c.text_for("64d"),
+		"Jiameng and Fushui directions"
+	)
+	check(
+		"西南" in c.text_for("34b") and "往西北" in c.text_for("6d2") and "往东" in c.text_for("71b"),
+		"coast and valley routes"
 	)
 	check(
 		not app.people.text_for(239).contains("：") and app.people.text_for(242).begins_with("陈登："),

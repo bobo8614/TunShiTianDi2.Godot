@@ -578,6 +578,7 @@ func flow():
 	approach(163, 179)
 	yes()
 	check(f.army.who(87) == "法正" and 87 in f.s.order, "Fa Zheng joins at the ferry")
+	check(c.goal() == "涪水大殿 · 拜见刘璋", "first stop in Shu")
 	go(163, 180)
 	sail(16)
 	app.refresh()
@@ -631,6 +632,7 @@ func flow():
 	approach(13, 3)
 	check(not ui.busy() and c.roster.carries(0x7b), "Li Hui sees the blood letter without consuming it")
 	check(f.s.flags.get("ma_letter", false), "Li Hui goes to Ma Chao")
+	check(c.goal() == "葭萌关 · 会马超", "Ma Chao after the blood letter")
 	go(5, 14)
 	go(25, 15)
 	# —— 马超营：比武后分别交谈，拒绝后重新询问 ——
@@ -1305,7 +1307,11 @@ func flow():
 	yes()
 	check(not ui.busy() and app.people.by_role(205) != null, "say yes to the guard and back off")
 	approach(25, 19)
-	no()
+	check(f.current.get("id", "") == "confirm", "Fu Gan repeats his warning")
+	key(KEY_DOWN)
+	key(KEY_Z)
+	check(ui.mode == ui.Mode.TALK and ui.portrait.texture == app.people.portrait(445), "Fu Gan speaks before battle")
+	pages()
 	battle(94)
 	check(f.s.flags.get("fu_done", false) and not app.people.by_role(205), "Fu Gan routed")
 	go(25, 18)
@@ -1377,6 +1383,10 @@ func flow():
 	battle(97)
 	go(193, 123)
 	check(c.code == "8E", "capture Tianshui")
+	check(
+		not app.people.portrait(431) and app.people.portrait(459) != null,
+		"Tianshui informant is not Liu Zhang"
+	)
 	go(6, 7)
 	record(8)
 	check(
@@ -1674,7 +1684,7 @@ func flow():
 		walk(Vector2i.DOWN)
 	for i in 20:
 		walk(Vector2i.RIGHT)
-	check(cell() == Vector2i(73, 34), "twenty south from entrance then twenty east")
+	check(cell() == Vector2i(73, 34), "nineteen south from entrance then twenty east")
 	walk(Vector2i.DOWN)
 	walk(Vector2i.DOWN)
 	check(c.code == "00" and cell() == Vector2i(215, 88), "stone exit")

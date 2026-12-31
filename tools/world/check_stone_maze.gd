@@ -127,9 +127,19 @@ func flow():
 	check(f.current.get("id", "") == "confirm", "offer medicine on revisit")
 	key(KEY_Z)
 	check(ui.mode == ui.Mode.TALK and "\f".join(ui.pages) == c.text_for("781"), "actual route dialogue")
+	for line in ["781", "784"]:
+		var clue: String = c.text_for(line).replace("\n", "")
+		check(
+			"往南走十九步" in clue and "往东走二十步" in clue and "再往南走两步" in clue,
+			"route from first controllable tile " + line
+		)
 	check(not f.s.flags.get("bagua_done", false), "wait for the last page")
 	pages()
 	check(f.s.flags.get("bagua_done", false) and not c.roster.carries(0x65), "medicine exchanged for clue")
+	go(13, 3, true)
+	key(KEY_Z)
+	check(ui.mode == ui.Mode.TALK and "\f".join(ui.pages) == c.text_for("784"), "repeat the same route after exchange")
+	pages()
 	record(9)
 	leave_sage()
 	find_wall()
