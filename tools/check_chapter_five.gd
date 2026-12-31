@@ -723,6 +723,7 @@ func guiyang():
 
 
 func wuling():
+	check(c.goal().contains("武陵西南海岸"), "Gong Zhi southwest of Wuling")
 	march_to(240, 303, "V3D-16-25")
 	greet(251)
 	no()

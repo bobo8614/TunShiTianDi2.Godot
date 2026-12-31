@@ -169,7 +169,7 @@ func talk(slot: int) -> bool:
 	if ui.wu.unlocked and row.counter:
 		return false
 	if slot == 139 and chapter == 4 and code == "21" and host.people.cue in ["cai", "cai_right"]:
-		run(Four.cai_leaves(Vector2i(host.pos / 16), host.people.cue == "cai_right"))
+		run(Four.cai_leaves())
 		return true
 	if slot == 508 and code == "S45-26" and host.people.cue == "pang_yi":
 		run([["say", "468"]])
@@ -1145,6 +1145,7 @@ func arrived(previous: String, travel: bool) -> bool:
 				["cue", "raid"],
 				["march", [[138, 0x7496e, true]]],
 				["say", "1c0"],
+				["walk_off", [[138, Vector2i(23, 29), "D"]]],
 				["flag", "raid_warned"],
 				["cue", ""]
 			]

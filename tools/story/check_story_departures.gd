@@ -16,6 +16,10 @@ const DIRECT := [
 	["38", Rescue.GAN, Vector2i(14, 23), Vector2i(15, 24), Vector2i(31, 17), "R"],
 	["26", 157, Vector2i(32, 6), Vector2i(33, 6), Vector2i(47, 7), "R"],
 	["21", 135, Vector2i(24, 5), Vector2i(23, 6), Vector2i(24, 29), "D"],
+	["21", 138, Vector2i(21, 19), Vector2i(21, 18), Vector2i(23, 29), "D"],
+	["21", 138, Vector2i(27, 19), Vector2i(27, 18), Vector2i(23, 29), "D"],
+	["21", 139, Vector2i(14, 5), Vector2i(13, 5), Vector2i(23, 29), "D"],
+	["21", 139, Vector2i(15, 5), Vector2i(16, 5), Vector2i(23, 29), "D"],
 	["94", 464, Vector2i(6, 7), Vector2i(7, 6), Vector2i(6, 29), "D"],
 	["85", 406, Vector2i(13, 8), Vector2i(14, 8), Vector2i(13, 14), "D"],
 	["00", 98, Vector2i(238, 140), Vector2i(243, 140), Vector2i(230, 140), "L"]
@@ -123,6 +127,50 @@ func original_path(row: Array):
 	print("CONTINUE ", label, " ", at)
 
 
+# 从实际示警和复谈进入退场，避免只测寻路却漏掉对白后直接清人的分支。
+func hall_exit(slot: int, hero: Vector2i, cue: String):
+	inject([11, 3], 99)
+	if slot == 138:
+		f.s.flags.chapter_three = Three.Step.RAID
+		f.s.flags.liu_qi_summon = true
+	else:
+		f.s.chapter = 4
+		f.s.flags.chapter_four = Four.Step.YIELD
+		f.s.flags.death_done = true
+	app.open_map(app.by_code["21"])
+	app.pos = Vector2(hero) * 16. + Vector2(8, 8)
+	app.form_up(Vector2.DOWN, true)
+	app.refresh()
+	if slot == 138:
+		check(c.arrived("21", false), "Yi Ji warns at the aisle")
+		approach()
+	else:
+		app.people.cue = cue
+		app.people.sync_story(app, "21")
+		check(c.talk(slot), "Cai Mao audience")
+	var actor = app.people.by_slot(slot)
+	check(actor != null and ui.mode == ui.Mode.TALK, "speaker present " + cue)
+	for i in 20:
+		if ui.mode != ui.Mode.TALK: break
+		ui.advance_page()
+	var path = c.walk_scene
+	check(ui.mode == ui.Mode.APPROACH and path.paths.size() == 1, "walk before cleanup " + cue)
+	if path.paths.size() != 1 or actor == null: return
+	var steps: String = path.paths[0][1]
+	check(path.paths[0][0] == actor and actor.exiting, "leaving speaker " + cue)
+	check(steps == Exit.plan(app, actor, Vector2i(23, 29), "D") and "D" in steps, "south door " + cue)
+	approach()
+	check(not app.people.by_slot(slot) and app.people.cue.is_empty(), "remove after exit " + cue)
+	if slot == 138:
+		check(f.s.flags.get("raid_warned", false) and not ui.busy(), "secret passage available")
+		check(not c.arrived("21", false), "no repeat warning")
+	else:
+		check(ui.mode == ui.Mode.TALK and ui.pages[0].begins_with("刘备："), "Liu Bei responds after exit")
+		pages()
+	check(c.code == "21" and cell() == hero and not ui.busy(), "hall control " + cue)
+	print("HALL EXIT ", cue, " ", hero, " ", steps)
+
+
 func run():
 	AudioServer.set_bus_mute(0, true)
 	app = load("res://game/main.tscn").instantiate()
@@ -154,5 +202,8 @@ func run():
 				direct(row, true)
 		for row in FURTHER:
 			original_path(row)
+		hall_exit(138, Vector2i(21, 18), "raid")
+		hall_exit(139, Vector2i(13, 5), "cai")
+		hall_exit(139, Vector2i(16, 5), "cai_right")
 	print("STORY DEPARTURES ", checks, " checks, ", failures, " failures")
 	quit(int(failures > 0))

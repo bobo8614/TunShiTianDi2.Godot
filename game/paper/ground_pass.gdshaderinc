@@ -52,7 +52,10 @@ void fragment(){
 #endif
 #ifdef VIEW_CLIFF
 	if(cliff_rise>0.){
-		cliff=cliff_hit(r,denom,p,sample_p,z,slope);
+		// 山寨前缘的崖顶会向后盖住整条路。按地面交点保留原图的通行格，
+		// 让人物和脚影落在土路上。图外延展区不参与通行判定。
+		bool road=bank_id==6 && inside(p) && plan_cell(p*16.).y<=9;
+		if(!road)cliff=cliff_hit(r,denom,p,sample_p,z,slope);
 	}
 #endif
 #ifdef VIEW_GROVE

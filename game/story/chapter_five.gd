@@ -81,7 +81,7 @@ static func goal(step: int, f: Dictionary, has_tally: bool, has_bow: bool) -> St
 			return "樊城 · 临战开锦囊"
 		return "南郡城内 · 访庞统取锦囊"
 	if step == Step.WULING and not f.get("gong_pledged", false):
-		return "武陵东南海岸 · 访巩志"
+		return "武陵西南海岸 · 访巩志"
 	if step == Step.CHANGSHA and f.get("done_51", false):
 		if f.get("bow_requested", false) and not has_bow:
 			return "长沙西洞 · 寻养由弓"

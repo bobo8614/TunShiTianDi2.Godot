@@ -76,11 +76,11 @@ const CHAISANG_TALKS := {
 }
 
 
-static func cai_leaves(hero: Vector2i, right: bool) -> Array:
-	# $9CF4。$B0 和 $9B 分别在队首右方、下方三格，先到 (18,5)，再从第 9 行向东退场。
+static func cai_leaves() -> Array:
+	# 两个床边站位共用南门。按实际落点绕过队伍、隔墙和殿柱。
 	return [
 		["say", "210"],
-		["march_out", [[139, [0x75d28, 0x75d39, 0x75d40], false]]],
+		["walk_off", [[139, Vector2i(23, 29), "D"]]],
 		["cue", ""],
 		["say", "211"]
 	]

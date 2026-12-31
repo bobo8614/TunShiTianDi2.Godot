@@ -40,7 +40,7 @@ func flow():
 	f.current.pos = 1
 	key(KEY_Z)
 	ui.advance(1.)
-	check(ui.words.text == "这样啊，\n请别太勉强自己。", "ordinary decline")
+	check(f.inn.line == f.inn.REFUSE and ui.words.text == "欢迎再来", "ordinary decline")
 	key(KEY_Z)
 	ui.advance(.5)
 	check(not ui.busy(), "decline")
@@ -48,7 +48,7 @@ func flow():
 	key(KEY_Z)
 	key(KEY_Z)
 	ui.advance(1.5)
-	check(ui.words.text == "钱不够，恕不能让您住店。" and c.code == "1F", "insufficient fare")
+	check(f.inn.line == f.inn.SHORT and ui.words.text == "钱不够……不能住" and c.code == "1F", "insufficient fare")
 	key(KEY_Z)
 	ui.advance(.5)
 	f.s.gold = 14
@@ -83,6 +83,38 @@ func flow():
 	record(8)
 	visit(5, 21)
 	check(c.step == Step.QIN_QI and not ui.busy(), "old victory without replay")
+	check_speakers()
+
+
+# 用面前的居民实际触发对白，同时检查复谈分支和对话框使用的头像。
+func check_speakers():
+	f.army.reset(true)
+	c.init_chapter_two()
+	c.roster.join(33)
+	f.s.flags.yan_joined = true
+	f.s.flags.yan_fallen = true
+	f.s.flags.wen_joined = true
+	warp("16", 7, 6)
+	ui.talk()
+	check(ui.mode == ui.Mode.TALK and ui.words.text == "袁绍：拜托了", "Yuan Shao after Wen Chou joins")
+	check(not ui.portrait.visible and not ui.box.portrait_frame.visible, "no Wen Chou portrait")
+	pages()
+	f.army.reset(true)
+	f.s.chapter = 3
+	f.s.flags.chapter_three = c.Three.Step.BOWANG
+	f.s.flags.xinye_given = true
+	f.s.flags.sword_seal = true
+	warp("3B", 23, 19)
+	var resident = app.people.by_slot(239)
+	check(resident != null, "Xinye resident")
+	if not resident:
+		return
+	app.pos = resident.cell + Vector2.DOWN * 16.
+	app.form_up(Vector2.UP, true)
+	ui.talk()
+	check(ui.mode == ui.Mode.TALK and ui.words.text.contains("新野建得不亚"), "Xinye building work")
+	check(not ui.portrait.visible and not ui.box.portrait_frame.visible, "no Chen Deng portrait")
+	pages()
 
 
 func defeat_flow():

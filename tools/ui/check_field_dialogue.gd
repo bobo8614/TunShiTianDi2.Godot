@@ -66,7 +66,7 @@ func shot(tag: String):
 func sample(k: String, body: String, pixel: bool):
 	var expected = body.split("\f")
 	var delays := FieldText.waits(k)
-	ui.talking = -1
+	ui.talking = 239 if k == "7d3" else -1
 	ui.open_pages(body, delays)
 	check(ui.pages == expected, "split " + k + " " + str(expected) + " => " + str(ui.pages))
 	if ui.pages != expected:
@@ -82,6 +82,11 @@ func sample(k: String, body: String, pixel: bool):
 		check(
 			ui.words.get_line_count() <= 3 and ui.words.text.length() > 0, "rows " + tag + " " + ui.words.text
 		)
+		if k in ["12f", "7d3"]:
+			check(
+				not ui.portrait.visible and not ui.box.portrait_frame.visible and ui.words.text == line,
+				"no borrowed portrait " + tag
+			)
 		var prefix := line.get_slice("：", 0)
 		var named: bool = line.contains("：") and prefix.length() <= 4 and app.people.by_name.has(prefix)
 		if named:
@@ -120,6 +125,18 @@ func check_forms_of_address():
 	}
 	for key in thanks:
 		check(c.text_for(key) == thanks[key], "shared reply " + key)
+	check(
+		c.text_for("12f") == "袁绍：拜托了" and c.text_for("12d").begins_with("文丑："),
+		"Yuan Shao after recruiting Wen Chou"
+	)
+	check(
+		not app.people.text_for(239).contains("：") and app.people.text_for(242).begins_with("陈登："),
+		"Xinye resident and Chen Deng"
+	)
+	check(
+		"西蜀险塞" in c.text_for("5dd") and "山峻路险" in c.text_for("433") and "又窄又险" in c.text_for("6e1"),
+		"mountain passages"
+	)
 	check(c.text_for("1c8").contains("先生非孔明耶") and c.text_for("1c8").contains("家兄"), "at the cottage")
 	check(c.text_for("1d7").contains("南阳野人") and c.text_for("1d9").contains("愿效犬马之劳"), "before taking office")
 	check(c.text_for("200").begins_with("刘备：此乃剑印") and c.text_for("202").contains("诸葛亮：主公"), "at Xinye")
@@ -129,6 +146,9 @@ func check_forms_of_address():
 
 
 func run():
+	# 头像切换时正文框固定在宽屏中央，窄屏则按头像有无分别居中。
+	if DisplayServer.get_name() == "headless":
+		root.size = Vector2i(1280, 720)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
 	app = load("res://game/main.tscn").instantiate()
 	app.get_node("Music").settings_path = ""

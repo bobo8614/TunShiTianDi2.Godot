@@ -1522,6 +1522,34 @@ func check_grass_corner(cell: Vector2i):
 	host.refresh()
 
 
+# 周仓山寨西北角的前三格恰好在前景崖顶的投影后面。对照关闭崖顶的同帧土路。
+func check_camp_road():
+	host.open_map(host.by_code["06"])
+	host.place_test(18, 6)
+	host.unlit = true
+	host.fly = true
+	for pitch in [.54, .66, .87]:
+		stage.pitch = pitch
+		host.refresh()
+		for i in 3: await RenderingServer.frame_post_draw
+		var actual := root.get_texture().get_image()
+		var ground: ShaderMaterial = stage.backdrop.material
+		var rise: float = ground.get_shader_parameter("cliff_rise")
+		check(rise > 0., "camp cliff active")
+		ground.set_shader_parameter("cliff_rise", 0.)
+		for i in 2: await RenderingServer.frame_post_draw
+		var reference := root.get_texture().get_image()
+		ground.set_shader_parameter("cliff_rise", rise)
+		for x in [18, 19, 20]:
+			var at := Vector2(x + .5, 6.5)
+			check(host.valid(at * 16.) and not host.valid(Vector2(18.5, 7.5) * 16.), "camp collision")
+			var point := Vector2i(stage.project(at + Vector2(0, .25)))
+			check(actual.get_pixelv(point) == reference.get_pixelv(point), "camp road %s at %s" % [x, pitch])
+	host.fly = false
+	host.unlit = false
+	stage.reset_camera()
+
+
 # 对关口、山寨和村落按实际图块验证，保留原始通行格和 F1 俯视素材。
 func inspect_passes():
 	# 陡视角的左侧崖顶会穿过虚拟方向盘。只对照地形本身，触屏覆盖另由 check_touch 检验。
@@ -1573,6 +1601,7 @@ func inspect_passes():
 		"pass coverage " + str([count, ridges, houses, posts])
 	)
 	print("PASS MAPS cliffs ", ridges, " corners ", count, " timber posts ", posts, " on ", houses, " maps")
+	await check_camp_road()
 	for code in ["31", "32"]:
 		host.open_map(host.by_code[code])
 		host.unlit = true
@@ -1591,6 +1620,10 @@ func inspect_passes():
 		for pitch in [.54, .66, .87]:
 			stage.pitch = pitch
 			host.refresh()
+			# 逐像素对照原图时只对这组关隘测试用 1:1 采样。山寨通路仍按真实手机分辨率测试。
+			if host.mobile_world:
+				host.mobile_world.set_source_pitch(1.)
+				host.mobile_world.bind_pixels(stage.backdrop.material)
 			for j in 3:
 				await RenderingServer.frame_post_draw
 			var shot := root.get_texture().get_image()
