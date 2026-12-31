@@ -1,5 +1,24 @@
 本项目fork自Quantum-Links/TunShiTianDi2.Godot，基于原仓库构建NAS上可运行的docker版本
 
+容器拉取创建
+```
+services:
+  tstd-hd2d-web:
+    image:ghcr.io/bobo8614/tstd2-hd2d-web:latest
+    container_name: tstd-hd2d-web
+    restart: unless-stopped
+    ports:
+      - "6689:6688"
+    volumes:
+      # Left = a folder on your NAS (create it first). Right = /data inside the container.
+      # All accounts and per-user saves live here.
+      - ./data:/data
+    environment:
+      TSTD_ADDR: ":6688"
+      TSTD_WEBROOT: "/app"
+      TSTD_DATA: "/data"
+```
+
 # 《吞食天地 II · 诸葛孔明传》HD-2D 版
 
 **林克斯制作的非官方同人作品** · 简体中文 / 正體中文 · 单人回合制角色扮演 · Godot 4.8
