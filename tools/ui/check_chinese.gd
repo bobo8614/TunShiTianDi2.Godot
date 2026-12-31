@@ -171,10 +171,14 @@ func _pixel_layout(chinese: Chinese):
 	for lang in [Chinese.SIMPLIFIED, Chinese.TRADITIONAL]:
 		chinese.select(lang)
 		var lines := PackedStringArray([chinese.display("兵力上限"), chinese.display("张郃")])
-		for factor in [1., 768. / 720., 1.5, 2., 3.]:
+		for factor in [1., 768. / 720., 1.25, 1016. / 720., 1.5, 1179. / 720., 2., 3.]:
 			var run := chinese.pixel_run(lines, 128., factor)
-			check(run.font == chinese.pixel_font() and run.points == 16, lang + " crisp")
-			check(is_equal_approx(run.scale * factor, floorf(2. * factor + .0001)), lang + " integer blocks")
+			if Chinese._phone and not is_equal_approx(factor * 2., roundf(factor * 2.)):
+				check(run.font == chinese.smooth_font(), lang + " fractional phone glyphs")
+				check(run.points == floori(32. * factor), lang + " proportional menu")
+			else:
+				check(run.font == chinese.pixel_font() and run.points == 16, lang + " crisp")
+				check(is_equal_approx(run.scale * factor, floorf(2. * factor + .0001)), lang + " integer blocks")
 			check(run.width <= 128.0001, lang + " full width")
 		for room in [104., 110., 120., 127.]:
 			var tight := chinese.pixel_run(lines, room, 1.)
@@ -358,7 +362,7 @@ func _settings(chinese: Chinese):
 	check(field.pixel, "missing font key uses pixel font")
 	_joy(JOY_BUTTON_A)
 	check(ui.mode == ui.Mode.MENU, "controller to title menu")
-	ui.title_screen.cursor = ui.title_screen.rows.find("设置")
+	ui.title_screen.cursor = ui.title_screen.rows.find("游戏设置")
 	_joy(JOY_BUTTON_A)
 	_joy(JOY_BUTTON_A)
 	check(
@@ -485,7 +489,7 @@ func _texts(chinese: Chinese):
 			if pixel:
 				var ratio: float = ui.box.get_global_transform().get_scale().x
 				var grid := (
-					ratio >= 1. and (root.size.x > root.size.y * 1.6 or Chinese.pixel_scale(ratio) >= 1.8)
+					ratio >= 1. and (is_equal_approx(Chinese.pixel_scale(ratio), 2.) if preload("res://game/ui/touch_layout.gd").phone_view() else (root.size.x > root.size.y * 1.6 or Chinese.pixel_scale(ratio) >= 1.8))
 				)
 				var expected_font := chinese.pixel_font() if grid else chinese.smooth_font()
 				check(ui.words.get_theme_font("font") == expected_font, "dialogue glyph set")

@@ -406,7 +406,7 @@ func test_intro():
 		"JP art order"
 	)
 	check(typing == expected_sounds and confirms == 22, "text sounds aligned with Chinese, original confirms")
-	check(type_frames == 732, "366 visible characters in 732 frames")
+	check(type_frames == 664, "332 visible characters in 664 frames")
 	print(
 		"INTRO text ticks ",
 		type_frames,
@@ -501,7 +501,7 @@ func run():
 	check(ui.mode == ui.Mode.TITLE, "background tap ignored in TITLE")
 	key(KEY_ENTER)
 	check(ui.mode == ui.Mode.MENU and app.bgm.current_track == 0, "home")
-	check(screen.rows == ["开始游戏", "读取记录", "图鉴", "设置"], "home without saves")
+	check(screen.rows == ["开始游戏", "读取记录", "武将图鉴", "游戏设置", "退出游戏"], "home without saves")
 	await snap("menu")
 	tap_point(Vector2(16, 16))
 	check(ui.mode == ui.Mode.MENU, "empty margin")
@@ -512,21 +512,23 @@ func run():
 	key(KEY_DOWN)
 	pad(JOY_BUTTON_DPAD_DOWN)
 	ui.advance(1749. / 60.)
-	check(ui.mode == ui.Mode.MENU and screen.rows[screen.cursor] == "图鉴", "input resets menu timeout")
+	check(ui.mode == ui.Mode.MENU and screen.rows[screen.cursor] == "武将图鉴", "input resets menu timeout")
 	ui.advance(1. / 60.)
 	check(ui.mode == ui.Mode.ATTRACT, "menu attract")
 	tap_point(Vector2(100, 90))
 	check(ui.mode == ui.Mode.ATTRACT, "background tap ignored in ATTRACT")
 	key(KEY_X)
-	check(ui.mode == ui.Mode.MENU and screen.rows[screen.cursor] == "图鉴", "return to selected menu entry")
+	check(ui.mode == ui.Mode.MENU and screen.rows[screen.cursor] == "武将图鉴", "return to selected menu entry")
 	key(KEY_ENTER)
-	check(ui.mode == ui.Mode.COMMAND and ui.field.current.title == "图鉴", "collection is third without saves")
+	check(ui.mode == ui.Mode.COMMAND and ui.field.current.title == "武将图鉴", "collection is third without saves")
 	key(KEY_X)
 	var audio_hash := FileAccess.get_sha256(app.bgm.settings_path)
 	tap_point(screen.get_global_transform() * (screen.row_rect(0).get_center()))
 	check(ui.mode == ui.Mode.MENU, "background tap ignored in MENU")
 	key(KEY_UP)
 	key(KEY_UP)
+	key(KEY_ENTER)
+	check(screen.difficulty_cursor == 0 and ui.mode == ui.Mode.MENU, "difficulty defaults to easy")
 	key(KEY_ENTER)
 	check(ui.mode == ui.Mode.PROLOGUE and app.bgm.current_track == 0x0e, "key starts prologue")
 	check(
@@ -553,8 +555,8 @@ func run():
 	var where: Vector2 = app.pos
 	key(KEY_ESCAPE)
 	check(
-		ui.mode == ui.Mode.MENU and screen.rows == ["开始游戏", "读取记录", "图鉴", "设置"],
-		"unsaved game keeps four menu entries"
+		ui.mode == ui.Mode.MENU and screen.rows == ["开始游戏", "读取记录", "武将图鉴", "游戏设置", "退出游戏"],
+		"unsaved game keeps five menu entries"
 	)
 	await snap("resume")
 	key(KEY_X)
@@ -569,7 +571,7 @@ func run():
 	key(KEY_ENTER)
 	check(ui.mode == ui.Mode.MENU and app.pos == where, "cancel restart retains game")
 	# 在主菜单的常用设置、画面设置中分别选择交响、瞬间文字、像素字体。
-	screen.cursor = screen.rows.find("设置")
+	screen.cursor = screen.rows.find("游戏设置")
 	key(KEY_Z)
 	ui.advance(40.)
 	check(ui.mode == ui.Mode.COMMAND and ui.field.current.id == "config", "settings do not time out")
@@ -602,6 +604,8 @@ func run():
 	key(KEY_ENTER)
 	key(KEY_DOWN)
 	key(KEY_ENTER)
+	check(screen.difficulty_cursor == 0, "restart difficulty")
+	key(KEY_ENTER)
 	check(
 		(
 			ui.mode == ui.Mode.PROLOGUE
@@ -628,7 +632,7 @@ func run():
 		ui.mode == ui.Mode.TALK and ui.page == 0 and ui.portrait.accessibility_name == "皇帝",
 		"read to first audience"
 	)
-	check(ui.words.text.begins_with("皇帝：皇叔") and ui.box.visible, "opening keeps first line")
+	check(ui.words.text.begins_with("皇帝：刘皇叔") and ui.box.visible, "opening keeps first line")
 	await snap("restart-audience")
 	key(KEY_X)
 	check(ui.mode == ui.Mode.TALK and ui.page == 0, "back keeps palace dialogue")

@@ -469,13 +469,19 @@ static func _jingzhou(story, command: Array) -> Flow:
 			_chibi_camera(story, command[1], command[2])
 		"pan":
 			# $BE66 跟随画面中心滚动；海上船只由 $B9AD 的时序单独调度。
-			host.people.cue = command[1]
-			host.people.sync_story(host, story.code)
+			# 曹操南逃中途有一次对白。同一镜头续走时保留原角色和步态。
+			if host.people.cue != command[1]:
+				host.people.cue = command[1]
+				host.people.sync_story(host, story.code)
 			walk_scene.start()
 			walk_scene.party = command[2]
 			walk_scene.end_tick = command[3] if command.size() > 3 else walk_scene.party.length() * 8
 			if not command[1].begins_with("naval_"):
-				walk_scene.move_slot(host, 56, command[2], false)
+				# $BE66 移动镜头，曹操留在屏幕中央。位置仍每帧走两像素，步态只加一。
+				walk_scene.move_slot(host, 56, command[2], false, 0, 2, 0)
+				var cao = host.people.by_slot(56)
+				if cao and not walk_scene.party.is_empty():
+					cao.face = walk_scene.DIR[walk_scene.party[0]]
 			ui.change(ui.Mode.APPROACH)
 			host.refresh()
 			return Flow.WAIT
@@ -517,6 +523,11 @@ static func _chibi_camera(story, scene: String, at) -> void:
 	var room := "24" if scene == "provisions" else "00"
 	if story.code != room:
 		host.open_map(host.by_code[room], true, -1, true)
+	# $B9D8、$BA77 追船时用剧情战曲。登岸恢复原野，入村按地图 24 换曲。
+	if scene.begins_with("naval_"):
+		host.bgm.enter_battle(story.ui.siege.track())
+	else:
+		host.bgm.return_to_map()
 	host.pos = Vector2(at) * 16 + Vector2(8, 8)
 	host.form_up(Vector2.UP, true)
 	host.people.cue = scene

@@ -788,6 +788,8 @@ func launch():
 	army.rng.seed = opt_number("--seed=", 20261224)
 	for n in 2:
 		key(KEY_ENTER)
+	check(ui.title_screen.difficulty_cursor == 0, "difficulty")
+	key(KEY_ENTER)
 	preload("res://tools/support/dialogue_steps.gd").opening(ui)
 	check(c.code == "0D" and f.s.chapter == 1 and f.s.order == [1], "fresh game")
 	check(

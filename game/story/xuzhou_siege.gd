@@ -3,6 +3,7 @@ extends ColorRect
 ## 计时分别从遇敌消隐结束或关闭战前对白起算。
 enum Part { IDLE, GATE, OPENING, MUSTER, RETREAT }
 const Battle = preload("res://game/battle/battle.gd")
+const EnemyBook = preload("res://game/state/enemy_book.gd")
 const Fade = preload("res://game/rendering/screen_fade.gd")
 const Dialogue = preload("res://game/battle/battle_dialogue.gd")
 const TextSpeed = preload("res://game/ui/text_speed.gd")
@@ -72,9 +73,17 @@ func leave_city():
 	host.refresh()
 
 
+# 赤壁船队追击时沿用剧情战曲，华容道只有阵前对话，沿用地图曲。
+# $C740 遇到同曲不会重新起奏。其他战斗仍等列阵后再起战斗曲。
+func pause_music(group: int):
+	if ui.campaign.chapter == 4 and group in [29, 32] and ui.campaign.battle_allowed(group):
+		return
+	host.bgm.stop()
+
+
 func opening():
 	# 有对白先显战场背景；无对白直接进入列阵，只淡入一次。
-	host.bgm.stop()
+	pause_music(field.fight.fixed)
 	ui.battlefield.show_units(0)
 	start(Part.OPENING)
 	Fade.cover(self, 1.)
@@ -94,6 +103,29 @@ func track() -> int:
 	if g >= 0:
 		return int(rules.fixed)
 	return int(rules.officer if field.fight.sides[1][0].id < rules.troops else rules.patrol)
+
+
+# 只在标题图鉴中试听。旧图鉴只存最后一次兵力和地点，按同一套战役表找代表战。
+func gallery_track(unit: Dictionary) -> int:
+	if unit.has("wu_id"):
+		# 江东武将借用原有动作，不能按借来的武将编号找战役。
+		return int(rules.chief) if unit.wu_id == "sun" or unit.get("palace_battle", false) else host.bgm.WU_BATTLE
+	# 剧情和书信入队优先用行军曲。战后招降仍按原交战记录选曲。
+	if unit.get("side", 1) == 0 and not unit.get("surrendered", false):
+		return host.bgm.march_track(unit.id not in EnemyBook.EARLY_ALLIES)
+	var foe: Dictionary = unit.get("defeated", unit)
+	var recorded = foe.get("battle_music")
+	if recorded is int and recorded in host.bgm.BATTLE_TRACKS:
+		return recorded
+	var id: int = foe.id
+	var battles: Array = field.army.db.battles
+	for group in leaders:
+		if id in battles[group]:
+			return int(rules.chief)
+	for group in battles.size():
+		if group != 16 and id in battles[group]:
+			return int(rules.fixed)
+	return int(rules.officer)
 
 
 func muster(inn := false, scripted_opening := -1):

@@ -4,6 +4,7 @@ const SIMPLIFIED := "hans"
 const TRADITIONAL := "hant"
 const GRID := 16
 const BODY := GRID * 2
+static var _phone := preload("res://game/ui/touch_layout.gd").phone_view()
 const CACHE_MAX := 2048
 static var _rules := {}
 static var _pixel_fonts: Dictionary[String, FontFile] = {}
@@ -50,7 +51,8 @@ func pixel_run(
 	var dot := pixel_scale(ratio)
 	# 1080 方屏上 45 像素正文向下取整倍数会缩到 32。差距超过一成时
 	# 使用同一份字形的平滑栅格，原本能整倍显示的字号仍保持清晰像素。
-	var fits_grid := not handheld or dot >= .9 * BODY / GRID
+	# 手机横屏的安全区不一定是 360 的整数倍。整倍时保留点阵，其余高度按真实像素排字。
+	var fits_grid := is_equal_approx(dot, float(BODY) / GRID) if _phone else (not handheld or dot >= .9 * BODY / GRID)
 	if ratio >= 1. and body == BODY and fits_grid and run.width * dot <= room + .0001:
 		run.scale = dot
 		run.width *= dot

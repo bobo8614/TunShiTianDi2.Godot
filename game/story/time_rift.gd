@@ -25,7 +25,7 @@ const SEAL_CELL := THRONE + Vector2i.RIGHT
 
 
 static func present(c) -> bool:
-	return c.step >= 0 and c.field.s.flags.get("zheng_visits", 0) >= VISITS
+	return c.step >= 0 and not c.field.s.flags.has("wu") and c.field.s.flags.get("zheng_visits", 0) >= VISITS
 
 
 static func visiting(c, code: String) -> bool:
@@ -119,7 +119,7 @@ static func left_hall(f: Dictionary, code: String, role: int) -> bool:
 static func candidate(c, role: int) -> int:
 	var s: Dictionary = c.field.s
 	var f: Dictionary = s.flags
-	if not f.get("rift_letter", false) or c.step < 0:
+	if f.has("wu") or not f.get("rift_letter", false) or c.step < 0:
 		return 0
 	if f.has("pursuit") or f.has("vanguard") or f.has("changban") or c.host.people.cue != "":
 		return 0

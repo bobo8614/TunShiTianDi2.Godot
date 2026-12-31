@@ -13,7 +13,7 @@ static func has(key: String) -> bool:
 static func level_notices(army) -> Array:
 	var pages := [[0x2a, system["2a"], 0, 0]]
 	for id in army.state.order:
-		if id == army.LADY or army.officer(id).army < 128:
+		if id == army.LADY or (army.officer(id).army < 128 and not army.surrendered(id)):
 			continue
 		var hp: int = army.maximum(id)
 		var line: String = system["2b"].replace("{actor}", army.who(id)).replace("{value}", str(hp))

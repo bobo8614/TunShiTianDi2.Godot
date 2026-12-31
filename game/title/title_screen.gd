@@ -19,6 +19,7 @@ func setup(front):
 	ui = front
 	host = ui.host
 	field = ui.field
+	ui.touch.setting_tapped.connect(_tap_difficulty)
 	size = ui.screen.size
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	ink.ui = self
@@ -40,6 +41,18 @@ func enter(mode: int):
 	visible = mode in [ui.Mode.MENU, ui.Mode.ATTRACT, ui.Mode.PROLOGUE]
 	if visible:
 		queue_redraw()
+
+
+func pick_difficulty(level := -1):
+	difficulty_cursor = field.fight.difficulty if level < 0 else level
+	ticks = 0.
+	ui.refresh_touch()
+	queue_redraw()
+
+
+func _tap_difficulty(point: Vector2):
+	if ui.mode == ui.Mode.MENU and difficulty_tap(point):
+		choose_menu()
 
 
 func start_game():
@@ -65,24 +78,39 @@ func choose_menu(sound := true):
 		host.sfx.play(ui.Effects.CONFIRM)
 	match rows[cursor]:
 		"开始游戏":
-			if host.grid:
-				field.start(true)
-				field.confirm("重新开始游戏？", start_game)
-			else:
+			if difficulty_cursor >= 0:
+				field.set_difficulty(difficulty_cursor)
+				difficulty_cursor = -1
 				start_game()
+			elif host.grid:
+				field.start(true)
+				field.confirm("重新开始游戏？", pick_difficulty)
+			else:
+				pick_difficulty()
 		"读取记录":
 			field.record_panel(false, true)
 		"删除存档":
 			field.delete_panel()
-		"图鉴":
+		"武将图鉴":
 			field.open_enemy_book()
-		"设置":
+		"游戏设置":
 			field.open_settings(true)
+		"退出游戏":
+			field.start(true)
+			var question := "退出游戏？未保存的进度将丢失。" if host.grid else "退出游戏？"
+			field.confirm(question, _quit_game, "退出")
+			field.current.extra.home_item = "退出游戏"
+
+
+func _quit_game() -> void:
+	# 和窗口关闭走同一条预载收尾路径。这里只退出，不自动覆盖存档。
+	host.notification(NOTIFICATION_WM_CLOSE_REQUEST)
+	get_tree().quit()
 
 
 func advance(dt: float):
 	ticks += dt * 60.
-	if ui.mode == ui.Mode.MENU and ticks >= IDLE_TICKS:
+	if ui.mode == ui.Mode.MENU and difficulty_cursor < 0 and ticks >= IDLE_TICKS:
 		var elapsed := ticks - IDLE_TICKS
 		return_cursor = cursor
 		ui.change(ui.Mode.ATTRACT)
@@ -133,7 +161,11 @@ func apply_menu_action(action: Action, sound := true) -> void:
 	match action:
 		Action.BACK:
 			host.sfx.play(ui.Effects.CURSOR)
-			if host.grid:
+			if difficulty_cursor >= 0:
+				difficulty_cursor = -1
+				ticks = 0.
+				ui.refresh_touch()
+			elif host.grid:
 				ui.resume_game()
 			else:
 				ui.title()

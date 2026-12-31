@@ -152,6 +152,7 @@ func _setup_input() -> void:
 	touch = preload("res://game/ui/touch_controls.tscn").instantiate()
 	add_child(touch)
 	touch.key_pressed.connect(_touch_key)
+	touch.setting_tapped.connect(_tap_difficulty)
 	touch.restore_requested.connect(_toggle_buttons)
 	_refresh_buttons()
 
@@ -161,9 +162,17 @@ func _refresh_buttons() -> void:
 	if _buttons:
 		var saved = _config.get_value("ui", "touch_style", TouchStyle.DISC)
 		style = TouchStyle.CROSS if saved == TouchStyle.CROSS else TouchStyle.DISC
-	var layout: int = touch.Layout.MENU if phase == Phase.PROLOGUE else touch.Layout.FIELD
+	var picking := phase == Phase.MENU and difficulty_cursor >= 0
+	var layout: int = touch.Layout.MENU if picking or phase == Phase.PROLOGUE else touch.Layout.FIELD
 	var custom: Dictionary = touch.Geometry.read(_config.get_value("ui", "touch_layout", {}))
 	touch.configure(style, _config.get_value("ui", "swap_touch_ab", false), layout, custom)
+	touch.read_menu(picking)
+
+
+func _tap_difficulty(point: Vector2):
+	if not _attached and phase == Phase.MENU and difficulty_tap(point):
+		_choose(Action.SELECT)
+		queue_redraw()
 
 
 func _toggle_buttons() -> void:
@@ -232,6 +241,10 @@ func _choose(action: Action) -> void:
 			sfx.play(Effects.CURSOR)
 		Action.BACK:
 			sfx.play(Effects.CURSOR)
+			if difficulty_cursor >= 0:
+				difficulty_cursor = -1
+				_refresh_buttons()
+				return
 			bgm.stop()
 			petals.hide()
 			phase = Phase.INTRO
@@ -239,6 +252,10 @@ func _choose(action: Action) -> void:
 		Action.SELECT:
 			sfx.play(Effects.CONFIRM)
 			if rows[cursor] == "开始游戏":
+				if difficulty_cursor < 0:
+					difficulty_cursor = Difficulty.read(_config)
+					_refresh_buttons()
+					return
 				petals.hide()
 				phase = Phase.PROLOGUE
 				opening = Prologue.new()
@@ -333,6 +350,8 @@ func _enter_game() -> void:
 	_warmup.follow(ui)
 	var menu = ui.title_screen
 	if phase == Phase.PROLOGUE:
+		# 启动页已经确认难度。主场景可能更早读过设置，交接时以本次选择为准。
+		ui.field.set_difficulty(difficulty_cursor)
 		ui.change(ui.Mode.PROLOGUE)
 		menu.opening = opening
 		opening.attach(menu, ui.box)
@@ -346,7 +365,9 @@ func _enter_game() -> void:
 		menu.cursor = maxi(0, selected)
 		menu.ticks = ticks
 		menu.petal_time = petal_time
-		if selected >= 0:
+		if difficulty_cursor >= 0:
+			menu.pick_difficulty(difficulty_cursor)
+		elif selected >= 0:
 			menu.apply_menu_action(_pending, false)
 	$CrtLayer.hide()
 	touch.hide()

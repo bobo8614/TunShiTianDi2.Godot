@@ -37,7 +37,7 @@ class Meter:
 		super.gauge(area, fraction, ink, enemy, edge, marks)
 
 	func frame(x: float, y: float, w: float, h: float, portrait := false):
-		if ui.combat and p.id != "inspect":
+		if p.id != "inspect":
 			panels.append(ui.get_global_transform() * Rect2(x, y, w, h))
 		super.frame(x, y, w, h, portrait)
 
@@ -71,6 +71,31 @@ func render_at(dim: Vector2i, tag := ""):
 		var file := "%dx%d_%s.png" % [dim.x, dim.y, tag]
 		check(root.get_texture().get_image().save_png(out_folder.path_join(file)) == OK, file)
 	await process_frame
+
+
+# 以 16:9 实绘位置为基准。所有窗口只允许等比缩放和居中，显示或隐藏虚拟键不能变更排版。
+func check_menu_layout(tag: String):
+	await render_at(Vector2i(1280, 720))
+	var reference: Array[Rect2] = field.paint.panels.duplicate()
+	check(reference.has(Rect2(982, 60, 198, 373)), "desktop command column " + tag)
+	var sizes := SIZES + [Vector2i(1153, 720), Vector2i(1440, 720), Vector2i(1600, 720), Vector2i(1512, 648)]
+	for enabled in [false, true]:
+		field.virtual_buttons = enabled
+		ui.refresh_touch()
+		for dim: Vector2i in sizes:
+			var label := tag + ("_touch" if enabled else "")
+			await render_at(dim, label)
+			var actual: Array[Rect2] = field.paint.panels
+			var ratio := minf(dim.x / 1280., dim.y / 720.)
+			var offset := ((Vector2(dim) - Vector2(1280, 720) * ratio) * .5).round()
+			var context := label + str(dim)
+			check(ui.touch.visible == enabled and actual.size() == reference.size(), "panels " + context)
+			for i in mini(actual.size(), reference.size()):
+				var rect := reference[i]
+				var expected := Rect2(offset + rect.position * ratio, rect.size * ratio)
+				check(actual[i].is_equal_approx(expected), "menu " + context + " panel " + str(i))
+	field.virtual_buttons = false
+	ui.refresh_touch()
 
 
 func check_desktop():
@@ -197,6 +222,8 @@ func run():
 	for dim in SIZES:
 		await render_at(dim, "title")
 	key(KEY_ENTER)
+	check(ui.title_screen.difficulty_cursor >= 0, "extra difficulty confirmation")
+	key(KEY_ENTER)
 	var intro = ui.title_screen.opening
 	for i in 2500:
 		if not intro.moving and intro.image >= 0:
@@ -264,8 +291,11 @@ func run():
 	app.tilted = true
 	app.refresh()
 	field.open_commands()
-	for dim in SIZES:
-		await render_at(dim, "menu")
+	await check_menu_layout("menu")
+	choose(7)
+	await check_menu_layout("config")
+	choose(1)
+	await check_menu_layout("display")
 	field.close()
 	for id in [201, 240]:
 		party.state.members[str(id)] = {

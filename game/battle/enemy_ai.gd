@@ -70,7 +70,7 @@ class Squad:
 			focus = target.slot
 
 
-# 每次出手重新评估。只在 Squad 中保留本场战斗已经观察到的信息。
+# 按调用时的战况评估。只在 Squad 中保留本场战斗已经观察到的信息。
 var b
 var actor: Dictionary
 var own: Dictionary

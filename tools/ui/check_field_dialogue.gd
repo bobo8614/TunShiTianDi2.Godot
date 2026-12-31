@@ -112,7 +112,7 @@ func check_forms_of_address():
 	# 署名用于找头像。正文里的字、敬称和自称随人物关系而变。
 	check(Names.dialogue("孔明：亮自有主张。\f庞统：孔明！") == "诸葛亮：亮自有主张。\f庞统：孔明！", "speaker and address")
 	check(
-		c.text_for("10a").begins_with("关羽：兄长，") and c.text_for("102").begins_with("曹操：玄德，"),
+		c.text_for("10a").begins_with("关羽：兄长\n") and c.text_for("102").begins_with("曹操：玄德\n"),
 		"brother and peer"
 	)
 	var thanks := {
@@ -120,10 +120,10 @@ func check_forms_of_address():
 	}
 	for key in thanks:
 		check(c.text_for(key) == thanks[key], "shared reply " + key)
-	check(c.text_for("1c8").contains("孔明先生") and c.text_for("1c8").contains("家兄"), "at the cottage")
-	check(c.text_for("1d7").contains("玄德公") and c.text_for("1d9").contains("亮愿效犬马之劳"), "before taking office")
-	check(c.text_for("200").begins_with("刘备：军师，") and c.text_for("202").contains("诸葛亮：主公"), "at Xinye")
-	check(c.text_for("26a").begins_with("庞统：孔明！"), "old friends")
+	check(c.text_for("1c8").contains("先生非孔明耶") and c.text_for("1c8").contains("家兄"), "at the cottage")
+	check(c.text_for("1d7").contains("南阳野人") and c.text_for("1d9").contains("愿效犬马之劳"), "before taking office")
+	check(c.text_for("200").begins_with("刘备：此乃剑印") and c.text_for("202").contains("诸葛亮：主公"), "at Xinye")
+	check(c.text_for("26a").begins_with("庞统：孔明先生"), "old friends")
 	check(c.text_for("7af").contains("孔明，昔日朕三顾草庐") and c.text_for("7b1").begins_with("诸葛亮：陛下"), "at Luoyang")
 	check(c.text_for("7b3").begins_with("刘备：丞相所言"), "formal address")
 

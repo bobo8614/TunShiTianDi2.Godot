@@ -1,6 +1,7 @@
 extends RefCounted
 ## 标题、战斗和行军界面共用同一语言和字库。像素字在原生 16 点栅格上排版。
 const Chinese = preload("res://game/ui/chinese.gd")
+const Difficulty = preload("res://game/battle/difficulty.gd")
 const PIXEL_SIZE := Chinese.GRID
 const TEXT_SCALE := float(Chinese.BODY) / PIXEL_SIZE
 const WHITE := Color("fffbf8")
@@ -138,6 +139,63 @@ func portrait(x: float, y: float, tex: Texture2D, width: float, framed: bool, on
 
 func line(x: float, y: float, w: float):
 	ui.draw_rect(Rect2(x, page_y(y), w, 2), RULE)
+
+
+# 开始游戏时只允许点左边的三行。文字说明不接收触摸，避免误开新档。
+const PICKER := Rect2(280, 304, 720, 344)
+const PICKER_LIST_WIDTH := 198.
+
+
+static func difficulty_row(i: int, starting: bool) -> Rect2:
+	if starting:
+		return Rect2(PICKER.position.x + 15, 378 + i * 85, PICKER_LIST_WIDTH - 30, 85)
+	return Rect2(296, 256 + i * 66, 688, 66)
+
+
+static func difficulty_at(point: Vector2, starting: bool) -> int:
+	for i in Difficulty.NAMES.size():
+		if difficulty_row(i, starting).has_point(point):
+			return i
+	return -1
+
+
+func difficulty_panel(selected: int, current := -1, hint := "") -> void:
+	if current < 0:
+		var left := PICKER.position.x
+		var list_width := PICKER_LIST_WIDTH
+		var panel := left + list_width + 14
+		var width := PICKER.end.x - panel
+		frame(left, PICKER.position.y, list_width, PICKER.size.y)
+		frame(panel, PICKER.position.y, width, PICKER.size.y)
+		text(left + 15, 345, list_width - 30, "选择难度", 31, GOLD, 1)
+		text(panel + 25, 345, 80, "说明", 31, GOLD)
+		text(panel + 100, 345, width - 125, "可在设置中更改", 25, DIM, 2)
+		line(left + 20, 378, list_width - 40)
+		line(panel + 25, 378, width - 50)
+		for i in Difficulty.NAMES.size():
+			var y := difficulty_row(i, true).get_center().y
+			if i == selected:
+				cursor(left + list_width * .5 - 63., y)
+			text(left + 24, y, list_width - 34, Difficulty.NAMES[i], 32, GOLD if selected == i else WHITE, 1)
+		var details: Array = Difficulty.DESCRIPTIONS[selected]
+		for i in details.size():
+			text(panel + 25, 439 + i * 53, width - 50, details[i], 29, WHITE)
+		line(panel + 25, 551, width - 50)
+		text(panel + 25, 598, width - 50, "随机野战均按原版规则出招", 25, DIM, 1)
+		return
+	frame(280, 184, 720, 352)
+	text(312, 223, 184, "选择难度", 32, GOLD)
+	text(504, 223, 462, "当前难度　" + Difficulty.NAMES[current], 25, DIM, 2)
+	line(306, 254, 668)
+	for i in Difficulty.NAMES.size():
+		var center := difficulty_row(i, false).get_center().y
+		var active := selected == i
+		if active:
+			cursor(311, center)
+		text(338, center, 80, Difficulty.NAMES[i], 31, GOLD if active else WHITE, 1)
+		text(446, center, 526, Difficulty.HELP[i], 26, WHITE if active else DIM)
+	line(306, 456, 668)
+	text(309, 494, 662, hint if hint else "随机野战均按原版规则出招", 25, GOLD if hint else DIM, 1)
 
 
 func gauge(rect: Rect2, fraction: float, ink: Color, enemy := false, edge := 0., marks := 0):

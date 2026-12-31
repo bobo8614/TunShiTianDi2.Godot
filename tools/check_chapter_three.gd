@@ -653,6 +653,16 @@ func flow():
 	check(app.people.by_role(13) != null, "Yi Ji arrives from behind")
 	pages()
 	check(not app.people.by_role(13) and f.s.flags.get("raid_warned", false), "night raid warning")
+	# 先锋卡通中文版 $1BF 是旁白，托孤、示警后与殿门旁的蔡瑁交谈。
+	var cai = app.people.by_role(40)
+	check(cai != null, "Cai Mao at palace gate")
+	if cai:
+		var tile := Vector2i(cai.cell / 16.)
+		go(tile.x, tile.y, true)
+		key(KEY_Z)
+		check(ui.mode == ui.Mode.TALK and ui.pages.size() == 1 and ui.pages[0] == "蔡瑁暗喜", "Cai Mao narration")
+		pages()
+		check(c.step == Step.RAID, "the aside does not advance the plot")
 	go(23, 29)
 	walk(Vector2i.DOWN)
 	check(c.code == "21" and cell() == Vector2i(23, 29), "south exit is guarded")
@@ -905,21 +915,21 @@ func flow():
 	)
 	check(army.who(8) == "诸葛亮" and f.fight.unit(8, 0, 0).title == "诸葛亮", "party and battle name")
 	check(
-		c.text_for("1d6").begins_with("诸葛亮：") and c.text_for("1db").contains("军师诸葛亮"), "speaker and narration"
+		c.text_for("1d6").begins_with("诸葛亮：") and c.text_for("1db").contains("军师诸葛孔明"), "speaker and narration"
 	)
 	check(Three.Xu.RECOMMEND.contains("字孔明，号卧龙"), "courtesy name introduced by Xu Shu")
 	check(
 		(
-			c.text_for("1d8").begins_with("刘备：大汉")
-			and c.text_for("1d6").contains("周文王去拜访姜太公")
-			and c.text_for("1d8").contains("先据荆州，再取西川")
+			c.text_for("1d8").begins_with("诸葛亮：将军欲成霸业")
+			and c.text_for("1d6").contains("亮乃一耕夫")
+			and c.text_for("1d8").contains("先取荆州为家\n后取西川建基业")
 		),
 		"audience and interruption"
 	)
 	check(c.text_for("23b").contains("张昭：") and c.text_for("1c8").contains("诸葛均："), "other speakers")
 	check(c.battle_record("476", 81)[1].line.begins_with("诸葛亮：诸位，"), "reinforcement does not address himself")
 	check(
-		c.text_for("732").begins_with("刘备：孔明，") and c.text_for("732").contains("\f刘备：迎战曹丕！"),
+		c.text_for("732").begins_with("刘备：孔明\n") and c.text_for("732").contains("即刻发兵渭水\n消灭曹丕"),
 		"Liu Bei addresses Kongming"
 	)
 	check(
@@ -937,7 +947,7 @@ func flow():
 	army.member(8).hp = 0
 	check(c.battle_record("476", 81)[1].line.begins_with("诸葛亮：赵云将军"), "skip downed officer")
 	check(
-		c.text_for("732").begins_with("刘备：子龙，") and c.text_for("5e3").ends_with("\f赵云得到了信。"),
+		c.text_for("732").begins_with("刘备：子龙\n") and c.text_for("5e3").ends_with("\f赵云得到了信。"),
 		"address and recipient follow the new leader"
 	)
 	army.member(8).hp = before_hp

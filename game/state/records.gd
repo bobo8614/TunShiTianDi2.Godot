@@ -1,5 +1,7 @@
 extends RefCounted
 ## 先写临时文件，复读验证，再替换。按地图编号存回程栈，地图目录重新排序后也可读。
+const LegacyExpedition = preload("res://game/state/legacy_expedition.gd")
+const Difficulty = preload("res://game/battle/difficulty.gd")
 const Wu = preload("res://game/wu/wu_stages.gd")
 const Army = preload("res://game/state/army.gd")
 const EnemyBook = preload("res://game/state/enemy_book.gd")
@@ -93,6 +95,7 @@ func snapshot() -> Dictionary:
 		trail.append(point(row[0], row[1], row[2]))
 	var record := {
 		"version": SCHEMA,
+		"difficulty": host.front.field.fight.difficulty,
 		"maze_origin": 176,
 		"at": point(host.index, host.pos, host.facing[0]),
 		"trail": trail,
@@ -344,7 +347,7 @@ func _valid_allies(allies) -> bool:
 	if not allies is Dictionary:
 		return false
 	for key in allies:
-		if not key is String or not key.is_valid_int() or not EnemyBook.recruitable(int(key)):
+		if not key is String or not key.is_valid_int() or not EnemyBook.recruitable(int(key), allies[key]):
 			return false
 		var entry = allies[key]
 		if not entry is Dictionary or not entry.get("level") is int or entry.level < 1 or entry.level > 99:
@@ -400,7 +403,13 @@ func _valid_members(state: Dictionary, code: String) -> bool:
 		var member = state.members.get(str(id))
 		if not member is Dictionary or not member.get("hp") is int:
 			return false
-		if member.hp < 0 or member.hp > army.maximum(id, state.level) or not valid_inventory(member, id):
+		if member.hp < 0 or member.hp > army.maximum(id, state.level, member) or not valid_inventory(member, id):
+			return false
+		if member.has("surrendered") and (
+			not state.flags.has("wu") or member.surrendered != true or not EnemyBook.named(id)
+		):
+			return false
+		if member.has("waiting_bare") and (not member.has("surrendered") or member.waiting_bare != true):
 			return false
 		if member.has("zero_active") and (member.zero_active != true or member.hp != 0):
 			return false
@@ -528,9 +537,11 @@ func _verified_slot(slot: int) -> Dictionary:
 	var file := path(slot)
 	var record := _read_checked(file, false, true)
 	if not record.is_empty():
-		return record
+		return LegacyExpedition.resume(self, file, record)
 	var backup := _read_checked(file + ".bak", false, true)
-	return {} if backup.is_empty() else backup.merged({"from_backup": true})
+	if backup.is_empty():
+		return {}
+	return LegacyExpedition.resume(self, file, backup).merged({"from_backup": true})
 
 
 func read_summary(slot: int) -> Dictionary:
@@ -540,7 +551,9 @@ func read_summary(slot: int) -> Dictionary:
 	var state := {}
 	for key in SUMMARY_FIELDS:
 		state[key] = record.state[key]
-	var summary := {"state": state, "at": record.at, "time": record.time}
+	var summary := {
+		"state": state, "at": record.at, "time": record.time, "difficulty": Difficulty.saved(record)
+	}
 	if record.get("from_backup", false):
 		summary["from_backup"] = true
 	return summary.duplicate(true)
@@ -618,6 +631,8 @@ func restore(slot: int) -> bool:
 	if record.is_empty() or not Migration.prepare_route(host, record):
 		return false
 
+	# 只在完整校验成功、正式切换进度时采用存档难度。预读、取消和失败都保留当前设置。
+	host.front.field.fight.difficulty = Difficulty.saved(record)
 	host.front.wu.reset_visit()
 	_restore_army(record.state)
 	var story = host.front.campaign

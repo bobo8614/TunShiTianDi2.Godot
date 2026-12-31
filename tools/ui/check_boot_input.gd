@@ -56,6 +56,8 @@ func run():
 	check(boot.phase == boot.Phase.INTRO, "background touch cannot skip the startup screen")
 	tap(boot, boot.touch)
 	await RenderingServer.frame_post_draw
+	tap(boot, boot.touch)
+	check(boot.difficulty_cursor == 0 and not boot.opening, "difficulty before prologue")
 	touch_a(boot, boot.touch, true)
 	await RenderingServer.frame_post_draw
 	if not boot.opening:

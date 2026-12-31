@@ -585,7 +585,7 @@ func encounter(group: int):
 	if mode == Mode.ENCOUNTER:
 		return
 	change(Mode.ENCOUNTER)
-	host.bgm.stop()
+	siege.pause_music(group)
 	host.sfx.play(Effects.ENCOUNTER)
 	wipe.start(group, group == 16 and campaign.chapter == 2 and campaign.Two.gucheng_open(campaign.step))
 	host.refresh()
@@ -706,11 +706,13 @@ func refresh_touch():
 		layout = touch.Layout.ATTRACT
 	elif field.combat:
 		layout = touch.Layout.BATTLE
+	elif mode == Mode.MENU and title_screen.difficulty_cursor >= 0:
+		layout = touch.Layout.MENU
 	elif mode in [Mode.BOOK, Mode.COMMAND, Mode.TALK, Mode.PROLOGUE]:
 		layout = touch.Layout.MENU
 	touch.configure(style, field.swap_touch_ab, layout, field.touch_layout)
 	if not field.combat:
-		touch.read_menu(mode in [Mode.COMMAND, Mode.BOOK])
+		touch.read_menu(mode in [Mode.COMMAND, Mode.BOOK] or (mode == Mode.MENU and layout == touch.Layout.MENU))
 
 
 func toggle_touch():

@@ -23,6 +23,7 @@ enum Option {
 	LANGUAGE = 20,
 	TOUCH_LAYOUT = 21,
 	FAST_MARCH = 22,
+	HIT_SHAKE = 23,
 }
 enum TouchStyle { HIDDEN, DISC, CROSS }
 const TOUCH_LABELS := ["隐藏", "圆盘", "十字键"]
@@ -42,6 +43,7 @@ const DISPLAY := [
 	Option.PERSPECTIVE,
 	Option.OUTLINE,
 	Option.DEPTH,
+	Option.HIT_SHAKE,
 	Option.FULLSCREEN,
 	Option.TOUCH_STYLE,
 	Option.SWAP_TOUCH,
@@ -81,6 +83,8 @@ static func describe(field, option: int) -> Array:
 			return ["人物描边", _toggle(host.paper.outlined)]
 		Option.DEPTH:
 			return ["景深", _toggle(host.paper.dof)]
+		Option.HIT_SHAKE:
+			return ["受击画面抖动", _toggle(field.hit_shake)]
 		Option.PIXEL_FONT:
 			return ["开启像素字体", "是" if field.pixel else "否"]
 		Option.FULLSCREEN:
@@ -173,6 +177,8 @@ static func _adjust_preference(field, option: int, delta: int) -> void:
 			host.paper.set_outline(not host.paper.outlined)
 		Option.DEPTH:
 			host.paper.dof = not host.paper.dof
+		Option.HIT_SHAKE:
+			field.hit_shake = not field.hit_shake
 		Option.PIXEL_FONT:
 			field.pixel = not field.pixel
 			field.ui.refresh_language()

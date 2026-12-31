@@ -249,6 +249,8 @@ func run():
 	check(ui.mode == ui.Mode.MENU and app.bgm.current_track == 0, "automatic menu")
 	await snap("menu")
 	key(KEY_ENTER)
+	check(ui.title_screen.difficulty_cursor == 0, "easy selected")
+	key(KEY_ENTER)
 	check(ui.mode == ui.Mode.PROLOGUE, "direct opening")
 	preload("res://tools/support/dialogue_steps.gd").opening(ui)
 	check(app.maps[app.index].code == "0D" and not app.noclip, "start")

@@ -193,7 +193,8 @@ func scene_for(entry: Dictionary, fight) -> int:
 	# 荥阳馆驿失火后在关外迎战王植。05 仍交给战斗逻辑判定火攻。
 	if fight.fixed == 0x0c:
 		return MOUNTAIN_PASS
-	if fight.fixed == 0x1c:
+	# 大地图手动操船遇敌时只借用赤壁原甲板。水面判定、火攻和剧情仍按本次野战处理。
+	if fight.fixed == 0x1c or (fight.fixed == -1 and fight.patrol_area.get("aboard", false)):
 		return CHIBI
 	if fight.terrain > 0:
 		return [0, 1, 2, 3, 1, 2, 4, CITY, CITY, 3, 7, 6, 7, 3, 7, 7, 7, 7, 7, 7, 1, 1, 1][fight.terrain]

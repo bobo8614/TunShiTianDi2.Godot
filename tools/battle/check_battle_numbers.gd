@@ -11,6 +11,28 @@ var failures := 0
 var frame := 0
 
 
+class Meter:
+	extends "res://game/ui/field_paint.gd"
+	var observed := {}
+	var errors := []
+
+	func _draw_damage_number(x: int, y: float, room: int, align: int, entry: BattleNumber, alpha: float):
+		var stage = ui.ui.battlefield
+		var slot := _battle_frame.numbers.find(entry)
+		var row := slot % 5
+		var left: Control = stage.units[row]
+		var right: Control = stage.units[row + 5]
+		var left_edge := left.position.x + left.pivot_offset.x + 24.
+		var right_edge := right.position.x + right.pivot_offset.x - 24.
+		var kind := entry.notice if entry.notice else ("heal" if entry.delta > 0 else "hit")
+		if (left.visible and x < left_edge) or (right.visible and x + room > right_edge):
+			errors.append([kind, slot, x, room, left_edge, right_edge])
+		if align != (0 if slot < 5 else 2) or absf(y - (stage.row_y(row) + 24)) > 20.:
+			errors.append([kind, slot, align, y])
+		observed[kind] = true
+		super._draw_damage_number(x, y, room, align, entry, alpha)
+
+
 func _initialize():
 	run.call_deferred()
 
@@ -217,11 +239,11 @@ func check_screen_shift(action_name: String, rush := false, quick := false, spel
 		if poses % 8 == 0:
 			first = tick
 		check(move == path[poses % 4] and tick == first + poses % 8 * hold, "FC hit path " + label)
-		if (action_name == "hit" or skill in [5, 10, 15, 47]) and not rush and not quick:
+		if not ui.hit_shake or (action_name == "hit" or skill in [5, 10, 15, 47]) and not rush and not quick:
 			ui.queue_redraw()
 			await RenderingServer.frame_post_draw
 			var scale: Vector2 = host.front.screen.scale
-			var offset := (Vector2(move) * 3. * scale).round()
+			var offset := (Vector2(move) * 3. * scale).round() if ui.hit_shake else Vector2.ZERO
 			var sky: Vector2 = stage.light.get_shader_parameter("hit_uv") * stage.size
 			check(
 				sky.is_equal_approx(offset) and stage.formation.position == base + offset,
@@ -244,6 +266,50 @@ func check_screen_shift(action_name: String, rush := false, quick := false, spel
 	check(ui.position == Vector2.ZERO and stage.formation.position == base, "rest on command screen")
 
 
+func check_rush_text(miss: bool):
+	setup()
+	army.rng.seed = 690
+	var actor: Dictionary = b.sides[0][2]
+	var target: Dictionary = b.sides[1][2]
+	if miss:
+		b.fixed = 48
+		actor = b.sides[1][0]
+		target = b.sides[0][0]
+		actor.ap = 55
+		actor.iq = 255
+		actor.sp = 255
+		target.iq = 1
+	b.queue = [{"unit": actor, "cmd": b.choice("hit", target)}]
+	ui.rush = true
+	ui.fast = true
+	check(ui.play_action(), "fast rush")
+	var duration: float = ui.action_duration()
+	var slot: int = target.side * 5 + target.slot
+	var view = ui.paint._battle_frame
+	var seen := false
+	for step in ceili(duration * 60.):
+		ui.timer = duration - step / 60.
+		ui.clock += 1. / 60.
+		ui.queue_redraw()
+		await RenderingServer.frame_post_draw
+		if view.fresh & (1 << slot):
+			seen = true
+			var entry = view.numbers[slot]
+			check(entry.notice == "未命中" if miss else entry.delta < 0, "actual result on target")
+			break
+	check(seen, "quick rush text visible " + str(miss))
+	# 直接读下一招开头，保留读数但不能阻塞新动作。
+	ui.timer = duration
+	for dt in [.1, .08]:
+		ui.clock += dt
+		ui.queue_redraw()
+		await RenderingServer.frame_post_draw
+		check(bool(view.visible_numbers & (1 << slot)) == (dt == .1), "rush hold and expiry")
+	ui.battle_root()
+	await RenderingServer.frame_post_draw
+	check(view.visible_numbers == 0, "no old text after rush")
+
+
 func run():
 	for option in OS.get_cmdline_user_args():
 		if option.begins_with("--output="):
@@ -263,6 +329,8 @@ func run():
 	host.front.xuzhou()
 	host.front.change(host.front.Mode.FIELD)
 	ui = host.front.field
+	ui.paint = Meter.new()
+	ui.paint.setup(ui)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://battle_motion/records"))
 	ui.records.folder = "user://battle_motion/records"
 	stage = host.front.battlefield
@@ -272,6 +340,8 @@ func run():
 	await action(true, false, false, true)
 	await action(false, true, false, false)
 	await action(false, true, true, false)
+	await check_rush_text(false)
+	await check_rush_text(true)
 	for kind in ["hit", "double", "outgoing", "miss", "ward", "reflected", "blocked", "group", "heal"]:
 		await check_screen_shift(kind)
 	for kind in ["group-full", "group-miss", "group-reflect"]:
@@ -281,6 +351,16 @@ func run():
 	for speed in [[false, true], [true, false], [true, true]]:
 		await check_screen_shift("hit", speed[0], speed[1])
 		await check_screen_shift("spell", speed[0], speed[1], 5)
+	# 仍校验原来的回放时点与单将抖动，关闭时背景、队列和面板的位移均为零。
+	ui.hit_shake = false
+	for speed in [[false, false], [false, true], [true, false], [true, true]]:
+		await check_screen_shift("hit", speed[0], speed[1])
+		await check_screen_shift("spell", speed[0], speed[1], 5)
+	for kind in ["group", "double", "reflected", "miss", "outgoing"]:
+		await check_screen_shift(kind)
+	check(ui.paint.errors.is_empty(), "clear of both units " + str(ui.paint.errors.slice(0, 3)))
+	for kind in ["hit", "heal", "未命中"]:
+		check(ui.paint.observed.has(kind), "render " + kind)
 	print("BATTLE NUMBERS ", frame, " captured frames, ", failures, " failures")
 	host.queue_free()
 	await process_frame

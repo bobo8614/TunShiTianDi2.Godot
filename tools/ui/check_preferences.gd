@@ -98,12 +98,12 @@ func tap_point(at: Vector2):
 func home_settings():
 	ui.home()
 	var menu = ui.title_screen
-	check(menu.rows.slice(-2) == ["图鉴", "设置"], "collection and settings stay last")
-	menu.cursor = menu.rows.find("设置")
+	check(menu.rows.slice(-3) == ["武将图鉴", "游戏设置", "退出游戏"], "collection, settings and exit stay last")
+	menu.cursor = menu.rows.find("游戏设置")
 	menu.queue_redraw()
 	await snap("resume" if app.grid else "title")
 	key(KEY_Z)
-	check(field.home_load and field.current.rows == ["常用设置", "画面设置", "按键映射"], "only shared groups")
+	check(field.home_load and field.current.rows == ["常用设置", "画面设置", "按键映射", "游戏难度"], "only shared groups")
 
 
 func run():
@@ -145,9 +145,14 @@ func run():
 		choose(field.current.rows.find(id))
 	key(KEY_X)
 	choose(1)
-	check(field.current.rows == [10, 19, 7, 8, 9, 11, 17, 18, 21], "title display options")
+	check(field.current.rows == [10, 19, 7, 8, 9, 23, 11, 17, 18, 21], "title display options")
 	var initial_touch: bool = field.virtual_buttons
 	await snap("display")
+	var shake_index: int = field.current.rows.find(field.Options.Option.HIT_SHAKE)
+	check(field.hit_shake and field.option(23) == ["受击画面抖动", "开启"], "screen shake initially on")
+	choose(shake_index)
+	check(not field.hit_shake and field.option(23)[1] == "关闭", "screen shake off in title settings")
+	await snap("shake-off")
 	check(field.pixel, "pixel by default")
 	choose(field.current.rows.find(10))
 	check(not field.pixel, "system font selectable")
@@ -177,7 +182,7 @@ func run():
 	check(field.device == 1, "controller map")
 	key(KEY_X)
 	key(KEY_X)
-	check(ui.mode == ui.Mode.MENU and ui.title_screen.rows[ui.title_screen.cursor] == "设置", "return cursor")
+	check(ui.mode == ui.Mode.MENU and ui.title_screen.rows[ui.title_screen.cursor] == "游戏设置", "return cursor")
 	var menu_path: String = field.prefs
 	var audio_path: String = app.bgm.settings_path
 	var before := [FileAccess.get_sha256(menu_path), FileAccess.get_sha256(audio_path)]
@@ -219,6 +224,7 @@ func run():
 	ui.refresh_touch()
 	app.bgm.load_settings()
 	check(field.fast and field.fast_text and not field.remember, "saved common")
+	check(not field.hit_shake, "shake preference survives restart")
 	check(
 		(
 			field.swap_touch_ab
@@ -240,6 +246,8 @@ func run():
 		"saved audio"
 	)
 	key(KEY_ENTER)
+	key(KEY_ENTER)
+	check(ui.title_screen.difficulty_cursor == 0, "saved preferences select default difficulty")
 	key(KEY_ENTER)
 	check(
 		(
@@ -266,7 +274,7 @@ func run():
 	party.reset()
 	ui.xuzhou()
 	app.refresh()
-	check(not app.paper.visible and app.get_node("Landscape").visible, "flat map")
+	check(not app.paper.visible and app.landscape.visible, "flat map")
 	await snap("flat")
 	var pos: Vector2 = app.pos
 	await home_settings()
@@ -280,7 +288,7 @@ func run():
 	await snap("map_crt")
 	key(KEY_X)
 	choose(7)
-	check(field.current.rows == ["常用设置", "画面设置", "游戏辅助", "按键映射", "返回标题界面"], "field settings groups")
+	check(field.current.rows == ["常用设置", "画面设置", "游戏辅助", "按键映射", "游戏难度", "返回标题界面"], "field settings groups")
 	await snap("field_groups")
 	if shots:
 		check(field.touch_options.is_empty(), "no direct group selection")
@@ -291,7 +299,7 @@ func run():
 	choose(1)
 	check(
 		(
-			field.current.rows == [10, 19, 7, 8, 9, 11, 17, 18, 21]
+			field.current.rows == [10, 19, 7, 8, 9, 23, 11, 17, 18, 21]
 			and field.crt.visible
 			and app.tilted
 			and app.hdr_enabled
@@ -299,6 +307,10 @@ func run():
 		"field shares title changes"
 	)
 	check(field.option(17)[1] == "十字键" and ui.touch._pad.cross, "field inherits title style")
+	field.current.pos = shake_index
+	key(KEY_RIGHT)
+	check(field.hit_shake, "battle screen shake on in field settings")
+	await snap("shake-on")
 	await snap("field_options")
 	if shots:
 		check(field.touch_options.size() == 5, "three virtual control rows and two left arrows")
@@ -350,4 +362,6 @@ func run():
 
 func choose_new():
 	ui.title_screen.cursor = 0
+	key(KEY_Z)
+	check(ui.title_screen.difficulty_cursor == 0, "choose difficulty before new game")
 	key(KEY_Z)

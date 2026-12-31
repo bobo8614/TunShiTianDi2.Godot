@@ -13,6 +13,7 @@ var spell_target := {}
 var spell_reflections := 0
 var group_spell: Stratagems.Group
 const Names = preload("res://game/state/officer_names.gd")
+const Difficulty = preload("res://game/battle/difficulty.gd")
 const EnemyAI = preload("res://game/battle/enemy_ai.gd")
 const JPCommands = preload("res://game/battle/jp_commands.gd")
 const FCRandom = preload("res://game/battle/fc_random.gd")
@@ -22,6 +23,8 @@ const Progress = preload("res://game/story/story_progress.gd")
 const RANDOM_ENCOUNTER := -1
 var patrol_area: Dictionary = {}
 const CITY_TERRAIN := 6
+var difficulty := Difficulty.EASY
+# 仅用于原卡核对，仍控制战报时序和额外掉落。玩家选择难度不改这个开关。
 var jp_orders := (
 	OS.has_feature("fc2_jp_rev1")
 	or "--jp-rev1" in OS.get_cmdline_user_args()
@@ -121,7 +124,9 @@ func soldier_chapter(slot_index: int) -> int:
 
 func patrol() -> Array:
 	if patrol_area.has("region"):
-		return Regions.patrol(army.db, patrol_area.region, army.rng.randi())
+		var roll := army.rng.randi()
+		var troops := Regions.patrol(army.db, patrol_area.region, roll)
+		return Army.OldGenerals.mix(army, patrol_area, troops, roll)
 	return Patrol.choose(
 		army.db,
 		combat_chapter(),
@@ -208,8 +213,9 @@ func _reset_battle(party: Army, group: int, land: int) -> void:
 	showing_expiry = false
 	army = party
 	fixed = group
-	# 只有随机巡逻队按原卡下令。长坂坡的负编号也是剧情战，保留全队协同。
-	enemy_squad = null if jp_orders or group == RANDOM_ENCOUNTER else EnemyAI.Squad.new(army.rng.state)
+	# 随机巡逻队始终按原卡下令。长坂坡的负编号属于剧情战。
+	var use_fc := jp_orders or group == RANDOM_ENCOUNTER or difficulty == Difficulty.EASY
+	enemy_squad = null if use_fc else EnemyAI.Squad.new(army.rng.state)
 	# $9535 → $C1B0 把当时可行动的队首写入 $4C，$F6 在整场战斗中一直读取同一人。
 	opening_name = army.speaker_name()
 	army.state.flags.erase("fushui_lead")
@@ -540,9 +546,11 @@ func turn(enemy_only := false):
 			if (skip_enemy and side == 1) or (enemy_only and side == 0):
 				continue
 			var command: Dictionary
-			# 原卡 $9A30 在排队时锁定指令并扣谋略。协同作战的敌军轮到自己时再选。
+			# 简单沿用原卡排队和预扣。困难在此时按当前战况选招，出手时才付费。
+			# 只有极难留下待决指令，轮到该将且确认能行动后才评估。
 			if side == 1:
-				command = choice("enemy") if enemy_squad else opponent(fighter)
+				var wait_for_turn := enemy_squad != null and difficulty == Difficulty.EXPERT
+				command = choice("enemy") if wait_for_turn else opponent(fighter)
 			elif plans.has(fighter.slot):
 				command = plans[fighter.slot]
 			else:

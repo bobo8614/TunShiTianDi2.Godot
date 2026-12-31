@@ -27,7 +27,7 @@ func inspect_cards(winner: int, frame: int, at_front: bool):
 				check(pic == frame and flipped > 0. and swing.x < 0., "forward %d frame %d" % [index, frame])
 				if at_front:
 					var center: float = card.position.x + card.pivot_offset.x
-					check(absf(center - 640.) == roundf(stage.span / 16.), "rush position " + str(center))
+					check(absf(center - 640.) == 80., "rush position " + str(center))
 			else:
 				check(pic >= 4 and (swing.x >= 0.) == (member.hp == 0), "fallen slot %d" % index)
 

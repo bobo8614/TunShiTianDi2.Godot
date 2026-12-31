@@ -19,7 +19,9 @@ const CAPTURE := {
 	"short": {148: "08_short"},
 	"fire": {152: "09_fire", 302: "10_warning", 445: "10b_warning", 578: "11_fight"}
 }
-const EXPECT := {-141: 1, -139: 2, -137: 3}
+
+# 先锋卡通版报价比旧文案短六字，早安短一字，逐字时间仍为两帧。
+const EXPECT := {-153: 1, -151: 2, -149: 3}
 var checks := 0
 var failures := 0
 var shots := false
@@ -149,10 +151,10 @@ func session(row: Array):
 				"inn choice matches the dialogue height"
 			)
 			check(field.current.rows == ["是", "否"] and not ui.box.arrow.visible, "offer menu")
-			check(ui.words.text == "欢迎光临。\n住一晚要%d金，\n要住宿吗？" % price, "offer content")
+			check(ui.words.text == "欢迎\n住一晚要%d金\n住宿吗" % price, "offer content")
 		if inn.ready and inn.line == inn.MORNING and not trace.morning:
 			trace.morning = t
-			check(ui.words.text == "天亮了！\n祝诸位一路平安！", "morning")
+			check(ui.words.text == "早上好\n今天还请继续努力", "morning")
 		if ui.box.visible and ink != ui.words.visible_characters:
 			ink = ui.words.visible_characters
 			trace.ink.append([t, ink])
@@ -184,7 +186,7 @@ func session(row: Array):
 		if t == 50 and (heals or fire):
 			check(ui.words.text == "晚安", "good night")
 		if t == 120 and not heals and not fire:
-			check(ui.words.text == ("这样啊，\n请别太勉强自己。" if cancel else "钱不够，恕不能让您住店。"), "decline")
+			check(ui.words.text == ("欢迎再来" if cancel else "钱不够……不能住"), "decline")
 		if fire and c.code == "00" and not trace.ambush:
 			trace.ambush = t
 		if (not fire or t < 98) and app.pos != start:
@@ -201,9 +203,9 @@ func session(row: Array):
 						army.member(id).hp == (army.maximum(id) if heals and t >= 218 else 1),
 						"heal " + str([id, t])
 					)
-		if row.size() > 6 and t in [267, 268]:
+		if row.size() > 6 and t in [265, 266]:
 			check(
-				bool(s.flags.get(row[6], false)) == (t >= 268), "story flag " + str([label, t, trace.morning])
+				bool(s.flags.get(row[6], false)) == (t >= 266), "story flag " + str([label, t, trace.morning])
 			)
 		if shots and timing.has(t):
 			for j in 3:
@@ -233,7 +235,7 @@ func session(row: Array):
 		)
 		if heals:
 			check(trace.fade == range(61, 77) + range(220, 236), "continuous inn fade timing")
-			check(trace.morning == 268, "printed " + label + " at " + str(trace.morning))
+			check(trace.morning == 266, "printed " + label + " at " + str(trace.morning))
 	print(
 		label,
 		" offer=",
@@ -248,6 +250,7 @@ func session(row: Array):
 
 
 func run():
+	check(preload("res://game/ui/inn.gd").FIRE_TEXT == ["馆驿周围起火", "四周变成火海"], "两页火警")
 	shots = "--shots" in OS.get_cmdline_user_args()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	app = load("res://game/main.tscn").instantiate()

@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="吞食天地 II · 诸葛孔明传"
-config/version="1.1.1"
+config/version="1.1.2"
 config/use_custom_user_dir.windows=true
 config/custom_user_dir_name.windows="Godot/app_userdata/诸葛孔明传 · 地图预览"
 run/main_scene="res://game/launcher/start.tscn"

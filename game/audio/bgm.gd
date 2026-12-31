@@ -154,12 +154,17 @@ func save_settings():
 		push_warning("音频设置保存失败")
 
 
+# 图鉴和大地图共用行军曲，不改变当前存档的章节、坐船或终幕状态。
+func march_track(late: bool) -> int:
+	return 2 if late else banks[0]
+
+
 func field_track() -> int:
 	if _aboard:
 		return SHIP
 	if finale:
 		return 0x0f  # $BD13，洛阳住宿后的终曲连续播放
-	return 2 if _bank == 0 and late_chapter else banks[_bank]
+	return march_track(late_chapter) if _bank == 0 else banks[_bank]
 
 
 func set_aboard(aboard: bool):

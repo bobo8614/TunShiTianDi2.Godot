@@ -37,6 +37,7 @@ const Items = preload("res://game/battle/combat_items.gd")
 const LIMIT = 6
 const TOTAL_SLOTS := LIMIT + TREASURE
 const GOLD_MAX = 9999999
+const OldGenerals = preload("res://game/wu/returning_generals.gd")
 const EnemyGear = preload("res://game/state/enemy_gear.gd")
 signal collection_changed(recent: Array)
 var db: Dictionary
@@ -176,8 +177,17 @@ func formation() -> String:
 	return spell(21 + state.form).name
 
 
-func maximum(id: int, lv := 0) -> int:
+func surrendered(id: int, entry = null) -> bool:
+	if entry == null:
+		var key := str(id)
+		entry = state.get("members", {}).get(key, state.get("ally_book", {}).get(key, {}))
+	return entry is Dictionary and entry.get("surrendered") == true
+
+
+func maximum(id: int, lv := 0, entry = null) -> int:
 	var code: int = officer(id).army
+	if code < 128 and surrendered(id, entry):
+		code = 128 + OldGenerals.growth(self, id)
 	if code < 128:
 		return db.soldiers[code]
 	return db.growth[code & 127][(lv if lv else state.level) - 1]
@@ -835,10 +845,20 @@ func available() -> int:
 	return maxi(0, capacity() - state.spent)
 
 
+# 东征降将做军师时，用装备后的当前智力匹配。图鉴在标题页还可能只有归档的装备。
+func study_school(id: int) -> int:
+	var raw := officer(id)
+	if not surrendered(id):
+		return raw.school
+	var key := str(id)
+	var entry: Dictionary = state.get("members", {}).get(key, state.get("ally_book", {}).get(key, {}))
+	return OldGenerals.school(db, stats(id, entry.get("wear", [])).iq)
+
+
 func skills(id: int, field := false, level := 0) -> Array:
 	if not id:
 		return []
-	return skills_for_school(officer(id).school, field, level)
+	return skills_for_school(study_school(id), field, level)
 
 
 func skills_for_school(school: int, field: bool, level: int) -> Array:
@@ -1027,7 +1047,7 @@ func training_level() -> bool:
 
 func learned_at_level(id: int) -> int:
 	# $A97A 写入本级新学的计策，训练场只报 $674A 的第一项。
-	for k in db.schools[officer(id).school]:
+	for k in db.schools[study_school(id)]:
 		if spell(k).level == state.level:
 			return k
 	return 0

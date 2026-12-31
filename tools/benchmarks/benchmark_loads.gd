@@ -123,6 +123,8 @@ func run():
 	verify(ui.mode == ui.Mode.MENU, "menu after sword")
 	started = Time.get_ticks_usec()
 	key(KEY_ENTER)
+	verify(ui.title_screen.difficulty_cursor == 0, "difficulty")
+	key(KEY_ENTER)
 	await record("prologue", started)
 	verify(ui.mode == ui.Mode.PROLOGUE, "opening")
 	started = Time.get_ticks_usec()

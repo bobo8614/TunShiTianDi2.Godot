@@ -181,7 +181,9 @@ func transfer(id: int, joining: bool):
 	source.erase(id)
 	target.append(id)
 	if joining:
-		army.equip_set(id, true)
+		# 满队时招降的将领第一次调出也空装。不能从辎重替他自动挑走装备。
+		if not army.member(id).erase("waiting_bare"):
+			army.equip_set(id, true)
 		# $9137 编成所补足健在者。
 		if army.standing(id):
 			army.replenish(id)
@@ -258,6 +260,9 @@ func sync_story():
 		else:
 			arrange(Rules.BOWANG, false)
 		return
+	# 接诏时以及恢复极早期的精简队伍时补上军师。已有的成员保留兵力和装备。
+	if s.flags.has("wu") and not s.members.has("8"):
+		join(8)
 	var required: Array = []
 	for id in s.order + s.reserve:
 		if Rules.must_march(s, id):
@@ -282,8 +287,55 @@ func sync_story():
 				_return_gear(id)
 
 
+# 只看当前名册中的招降标记。图鉴存有曾经归降的记录，不能据此解雇同名剧情武将。
+func is_surrendered_officer(id: int) -> bool:
+	if not s.flags.has("wu") or (id not in s.order and id not in s.reserve):
+		return false
+	return (
+		not Rules.locked(s, id)
+		and not Rules.stationed(s, id)
+		and army.surrendered(id, s.members.get(str(id), {}))
+	)
+
+
+func dismiss(id: int) -> bool:
+	if not is_surrendered_officer(id):
+		return false
+	if id in s.order and army.standing(id) and army.active().size() <= 1:
+		return false
+	_release_officer(id)
+	army.collection_changed.emit([])
+	return true
+
+
+func _release_officer(id: int):
+	Book.archive(army, id)
+	_return_gear(id)
+	s.order.erase(id)
+	s.reserve.erase(id)
+	s.members.erase(str(id))
+	if s.advisor == id:
+		s.advisor = 0
+
+
+# 接诏、读入旧东征档时清退无限信名册。按实际武将编号核对，不依赖旧版是否写过入队标记。
+# 曾任主线敌将者日后可以凭野战重新招降，不能在读档时再次清退。
+func release_letter_officers() -> int:
+	var released := 0
+	for id in Rules.Rift.LETTERS:
+		s.flags.erase("rift_join_%d" % id)
+		var key := str(id)
+		if not s.members.has(key) or army.surrendered(id):
+			continue
+		_release_officer(id)
+		released += 1
+	return released
+
+
 func restore_story():
 	_return_departed_gear()
+	if s.flags.has("wu"):
+		release_letter_officers()
 	# 旧版允许八个随队槽，追击败退还可能把东吴五将留在队中。
 	var f: Dictionary = s.flags
 	if (
@@ -324,6 +376,12 @@ func restore_story():
 		f.erase("resume_fight")
 	if s.chapter == 6 and f.get("chapter_six", -1) == Rules.Six.Step.LUOFENG and f.get("done_66", false):
 		join(8)
+	# 少数旧通关队只剩留守将领。没有能接替的健在武将时保留原队和行装，
+	# 避免读档后全员进预备队，导致队伍为空且无法再存档。
+	if s.chapter == 6 and f.get("end_done", false) and not f.has("wu") and not (s.order + s.reserve).any(
+		func(id): return id != Rules.LADY and not Rules.stationed(s, id) and army.standing(id)
+	):
+		return
 	if s.chapter >= 3 or s.order.size() > Rules.limit(s):
 		sync_story()
 

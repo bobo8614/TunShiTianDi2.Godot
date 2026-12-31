@@ -78,7 +78,20 @@ func battle_label(x: int, y: int, value, pt: int, ink: Color, align: int, room: 
 
 
 const BATTLE_SLOTS_PER_SIDE := 5
-const NUMBER_OUTLINE := [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]
+const NUMBER_OUTLINE := [
+	Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN,
+	Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)
+]
+const NUMBER_MARGIN := 35 # 半个武将格、受击偏移和描边
+const RUSH_HOLD := .16
+
+
+class BattleNumber:
+	var center: int
+	var delta: int
+	var progress: float
+	var notice: String
+	var last_seen: float
 
 
 # 同一帧内两军共享一套时钟。只记录显示进度，实际兵力由战斗结算维护。
@@ -95,6 +108,13 @@ class BattleFrame:
 	var occupied := 0
 	var hits := 0
 	var feet := PackedVector2Array()
+	var numbers: Array[BattleNumber] = []
+	var fresh := 0
+	var visible_numbers := 0
+
+	func _init():
+		for slot in 2 * BATTLE_SLOTS_PER_SIDE:
+			numbers.append(BattleNumber.new())
 
 
 var _battle_frame := BattleFrame.new()
@@ -126,6 +146,7 @@ func battle() -> void:
 	)
 	for side in 2:
 		_draw_side(view, side, chosen, target)
+	_draw_numbers(view)
 	stage.show_units(view.occupied)
 	if view.effect_progress < 0.:
 		view.effect_progress = 1. - view.advance
@@ -146,6 +167,9 @@ func _sample_action(view: BattleFrame, combat, siege) -> void:
 	view.scene = p.id in ["siege", "retreat"]
 	view.inspecting = p.extra.get("inspect", false)
 	view.action = p.id == "play"
+	view.fresh = 0
+	if not view.action or not ui.on_front_line or combat.story_page:
+		view.visible_numbers = 0
 	view.effect = combat.effect_id() if view.action else 0
 	view.feet = PackedVector2Array()
 	if view.effect:
@@ -207,7 +231,6 @@ func _draw_side(view: BattleFrame, side: int, chosen: Dictionary, target: Dictio
 	if show_status:
 		_draw_army_status(view, side)
 	# 出招、阴影、计策和触点均使用本排的脚点。
-	var extra: int = stage.head_extra
 	for unit in combat.sides[side]:
 		var y: int = stage.row_y(unit.slot)
 		var slot: int = side * BATTLE_SLOTS_PER_SIDE + unit.slot
@@ -223,9 +246,8 @@ func _draw_side(view: BattleFrame, side: int, chosen: Dictionary, target: Dictio
 			or (view.action and view.advance > .55 and combat.changes.get(slot, 0) > 0)
 		):
 			x = footing
-		# 身体中心取未抖动的脚点，伤害、回复和未命中均从同一位置弹出。
-		var center := x + 24
-		var middle: int = y + 24 - extra / 2
+		# 两边站位都确定后再排字，受击抖动只移动武将。
+		view.numbers[slot].center = x + 24
 		if view.action and combat.cue == 0x25 and is_same(unit, combat.victim):
 			swing.position = Vector2(x + 24, y)
 			swing.hit_frame(false, mini(13, int((1. - view.advance) * 14.)), enemy)
@@ -251,9 +273,9 @@ func _draw_side(view: BattleFrame, side: int, chosen: Dictionary, target: Dictio
 				var progress: float = swing.number_progress if struck else 1. - view.advance / .55
 				if not struck and combat.playback.scripted and combat.playback.change_at >= 0:
 					progress = (view.event_tick - combat.playback.change_at) / 30.
-				_draw_damage_number(center, middle, delta, progress)
+				_queue_number(view, slot, delta, progress)
 		if view.action and show_side:
-			_draw_notices(view, combat, slot, center, middle, attacker)
+			_queue_notices(view, combat, slot, attacker)
 		var standing: bool = (
 			hp > 0
 			or unit.get("zero_active", false)
@@ -268,7 +290,8 @@ func _draw_side(view: BattleFrame, side: int, chosen: Dictionary, target: Dictio
 		if not standing:
 			if not unit.has("fallen_x"):
 				unit.fallen_x = footing
-				unit.fallen_span = stage.span
+				if not ui.on_front_line or (enemy and combat.fixed == 29):
+					unit.fallen_span = stage.span
 			x = footing
 		elif unit.has("fallen_x"):
 			unit.erase("fallen_x")
@@ -321,7 +344,7 @@ func _unit_x(
 	if chosen:
 		x += siege.leader_offset() if view.scene else 16
 	# FC 总攻左右 OAM 起点为 104、136，脚点中心为 112、144。
-	# 按 256 宽的相对位置展开到 1280 宽。致命一击显示前也留在前线。
+	# 总攻统一使用 1280 宽战场的前线间距，窄屏也给两军之间的文字留位。
 	var keep_front: bool = ui.result_at_front and (
 		(p.id == "result" and p.extra.has("victor"))
 		or (p.id == "battle_text" and p.extra.get("event") in ["victory", "loss"])
@@ -336,15 +359,15 @@ func _unit_x(
 		stride = 0.
 	elif attacker and combat.playback.scripted:
 		stride = combat.playback.item_stride(view.event_tick)
-	var front := 640 + roundi((roundi(8 * stride) - 16) * stage.span / 256.) - 24
 	if rushing:
-		x = front
+		x = 640 - 24 + (roundi(8 * stride) - 16) * 5
 	else:
 		var oam := x + roundi(32 * stride)
 		# 散开阵前排原点为 80、160；脚点取 16 像素画格的中点。
 		var fc_x: float = 640. + (oam + 8 - 128) * stage.span / 256. - 24.
 		x = roundi(lerpf((oam - 23) * 3 + 256, fc_x, stage.compact)) - stage.rank_offset
 		if advance_row > 0.:
+			var front := 640 + roundi((roundi(8 * stride) - 16) * stage.span / 256.) - 24
 			x = roundi(lerpf(x, front, advance_row))
 	if enemy:
 		x = 1280 - 48 - x
@@ -382,27 +405,76 @@ static func number_height(delta: int, progress: float) -> float:
 	return 9. + peak * 4. * flight * (1. - flight)
 
 
-func _draw_notices(view: BattleFrame, combat, slot: int, center: int, middle: int, attacker: bool):
+func _queue_notices(view: BattleFrame, combat, slot: int, attacker: bool):
 	var play = combat.playback
 	for event in play.feedback.notices:
 		if event.covers(slot, view.event_tick):
-			_draw_damage_number(center, middle, 0, event.progress(view.event_tick), event.label)
+			_queue_number(view, slot, 0, event.progress(view.event_tick), event.label)
 			return
 	if attacker and combat.cue == 0x24 and combat.actor.get("guard", false):
-		_draw_damage_number(center, middle, 0, 1. - view.advance, "防御")
+		_queue_number(view, slot, 0, 1. - view.advance, "防御")
 	elif play.miss_slots:
 		var swing = ui.ui.battlefield.strike
 		var miss: float = play.miss_progress(slot, view.event_tick, swing.missed, swing.number_progress)
 		if miss >= 0.:
-			_draw_damage_number(center, middle, 0, miss, "未命中")
+			_queue_number(view, slot, 0, miss, "未命中")
 
 
-func _draw_damage_number(x: int, middle: int, delta: int, progress: float, notice := "") -> void:
+func _queue_number(view: BattleFrame, slot: int, delta: int, progress: float, notice := "") -> void:
 	if progress > 1.:
 		return
+	var entry := view.numbers[slot]
+	if view.fresh & (1 << slot) and entry.delta != 0:
+		return
+	entry.delta = delta
+	entry.progress = progress
+	entry.notice = notice
+	entry.last_seen = ui.clock
+	view.fresh |= 1 << slot
+
+
+func _draw_numbers(view: BattleFrame) -> void:
+	if not (view.fresh | view.visible_numbers):
+		return
+	# 总攻只延长文字显示，不占用动作时间。同排出现新反馈时，旧读数立即让位。
+	var held := view.visible_numbers & view.occupied
+	view.visible_numbers = view.fresh
+	for slot in view.numbers.size():
+		if not (held & (1 << slot)):
+			continue
+		var age: float = ui.clock - view.numbers[slot].last_seen
+		var row_mask := (1 | (1 << BATTLE_SLOTS_PER_SIDE)) << (slot % BATTLE_SLOTS_PER_SIDE)
+		if age >= 0. and age < RUSH_HOLD and not (view.fresh & row_mask):
+			view.visible_numbers |= 1 << slot
+	var stage = ui.ui.battlefield
+	for slot in view.numbers.size():
+		if not (view.visible_numbers & (1 << slot)):
+			continue
+		var entry := view.numbers[slot]
+		var enemy := slot >= BATTLE_SLOTS_PER_SIDE
+		var opposite := slot - BATTLE_SLOTS_PER_SIDE if enemy else slot + BATTLE_SLOTS_PER_SIDE
+		var age: float = ui.clock - entry.last_seen
+		var direction := -1 if enemy else 1
+		var edge := entry.center + direction * NUMBER_MARGIN
+		var room := 124
+		if (view.occupied | view.visible_numbers) & (1 << opposite):
+			var gap := (view.numbers[opposite].center - entry.center) * direction - 2 * NUMBER_MARGIN
+			if view.visible_numbers & (1 << opposite):
+				gap = (gap - 8) / 2
+			room = clampi(gap, 1, room)
+		var middle: int = stage.row_y(slot % BATTLE_SLOTS_PER_SIDE) + 24 - stage.head_extra / 2
+		var arc := number_height(-1 if entry.notice else entry.delta, entry.progress)
+		var height := middle + (18. - arc) * .5
+		var opacity := 1. - smoothstep(RUSH_HOLD * .65, RUSH_HOLD, age)
+		if entry.delta > 0 and not ui.on_front_line:
+			opacity = 1. - smoothstep(.78, 1., entry.progress)
+		_draw_damage_number(edge - room if enemy else edge, height, room, 2 if enemy else 0, entry, opacity)
+
+
+func _draw_damage_number(x: int, height: float, room: int, align: int, entry: BattleNumber, opacity: float):
+	var delta := entry.delta
+	var notice := entry.notice
 	var number := notice if notice else ("+" if delta > 0 else "") + str(absi(delta))
-	# 保留原字号和描边，只收短上下行程，避免盖住上一排的兵力条。
-	var height := middle + (18. - number_height(-1 if notice else delta, progress)) * .5
 	var number_ink := RECOVERY_INK if delta > 0 else (DAMAGE_INK if delta < 0 else WHITE)
 	if notice in ["防御", "免击", "免策", "减策", "八卦", "烟遁"]:
 		number_ink = WARD_INK
@@ -411,11 +483,10 @@ func _draw_damage_number(x: int, middle: int, delta: int, progress: float, notic
 	elif notice in ["解策", "恢复", "策返"]:
 		number_ink = REFLECT_INK
 	# 在浅色水面和火光前保留一格深色轮廓，红字与绿色加号都用原字库。
-	var opacity := 1. - smoothstep(.78, 1., progress) if delta > 0 else 1.
 	number_ink.a = opacity
 	for offset in NUMBER_OUTLINE:
-		text(x - 62 + offset.x * 3., height + offset.y * 3., 124, number, 24, Color(.09,.07,.15,.9 * opacity), 1)
-	text(x - 62, height, 124, number, 24, number_ink, 1)
+		text(x + offset.x * 2., height + offset.y * 2., room, number, 26, Color(.07, .04, .09, opacity), align)
+	text(x, height, room, number, 26, number_ink, align)
 
 
 # 全军状态每侧只画一次。阵眼继续保密，全部使用原战斗字号。

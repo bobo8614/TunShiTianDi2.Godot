@@ -334,7 +334,7 @@ func answer_zhou(accept: bool):
 	check(f.combat and f.current.id == "confirm", "choose at mountain battlefield")
 	f.current.pos = 0 if accept else 1
 	key(KEY_Z)
-	var expected := "周仓：多谢关将军！" if accept else "周仓：这样啊，真遗憾。"
+	var expected := "周仓：多谢关将军！" if accept else "周仓：真遗憾"
 	check(
 		f.current.id == "battle_text" and f.fight.message == expected,
 		"Zhou response, expected %s, got %s" % [expected, f.fight.message]
@@ -967,7 +967,7 @@ func flow():
 	go(320, 29)
 	go(7, 21)
 	visit(3, 2)
-	check(ui.pages[ui.page].replace("\n", "").contains("关将军在里面等候多时"), "wait upstairs")
+	check(ui.pages[ui.page].replace("\n", "").contains("关羽张飞正在楼上等待刘备"), "wait upstairs")
 	go(6, 2)
 	check(
 		c.code == "S45-4" and app.people.by_role(2) != null and app.people.by_role(3) != null,
@@ -1079,7 +1079,7 @@ func guo_defeat():
 		"only Liu recovers in this group"
 	)
 	pages()
-	check(ui.pages[ui.page].replace("\n", "").contains("正在隔壁等着您"), "rescue dialogue")
+	check(ui.pages[ui.page].replace("\n", "").contains("正在隔壁焦急地盼望您呢"), "rescue dialogue")
 	record(8)
 	go(6, 2)
 	visit(11, 8)

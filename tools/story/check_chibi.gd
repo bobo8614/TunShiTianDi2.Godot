@@ -193,8 +193,8 @@ func enter_fleet():
 					"ship track and prayer"
 				)
 				check(
-					"\f".join(ui.pages) == c.text_for("26d") and ui.pages.size() == 2,
-					"two Japanese prayer pages"
+					"\f".join(ui.pages) == c.text_for("26d") and ui.pages.size() == 1,
+					"Pioneer prayer"
 				)
 				await snap("pre-prayer")
 				scroll = 1
@@ -273,6 +273,15 @@ func run():
 		if stop or f.s.chapter == 5:
 			break
 		var cue: String = app.people.cue
+		if f.combat:
+			if f.fight.fixed in [29, 32] or ui.siege.part == ui.siege.Part.IDLE:
+				var track := 1 if f.fight.fixed == 32 else 5
+				check(app.bgm.playing and app.bgm.current_track == track, "battle music " + str(f.fight.fixed))
+		elif ui.mode in [ui.Mode.TALK, ui.Mode.APPROACH]:
+			var track := 5 if cue.begins_with("naval_") else (9 if c.code == "24" else (11 if c.code == "50" else 1))
+			check(app.bgm.playing and app.bgm.current_track == track, "chase music " + cue)
+		elif ui.mode == ui.Mode.ENCOUNTER and ui.wipe.group in [29, 32]:
+			check(app.bgm.playing, "uninterrupted pursuit music")
 		if ui.mode == ui.Mode.ENCOUNTER:
 			var group: int = ui.wipe.group
 			battles.append(group)
@@ -314,7 +323,13 @@ func run():
 			):
 				if int(c.walk_scene.ticks) == 16 or (cue == "naval_close" and int(c.walk_scene.ticks) == 192):
 					await snap(cue + "-" + str(lengths.size()) + "-" + str(c.walk_scene.ticks))
+			var cao = app.people.by_slot(56)
+			var gait: int = cao.gait if cao else -1
+			var moving: bool = c.walk_scene.transition.is_empty()
 			ui.advance(TICK)
+			if cao and moving and app.people.by_slot(56) == cao and cue == app.people.cue:
+				var next: int = (gait ^ 128) & 128 if (gait & 31) == 31 else gait + 1
+				check(cao.gait == next, "Cao Cao gait " + cue)
 			last_ticks += 1
 			if ui.mode != ui.Mode.APPROACH:
 				lengths.append(last_ticks)
@@ -369,9 +384,14 @@ func run():
 		times[23] + 32 + times[24],
 		times[25]
 	]
+	# $BFED、$BFE5 六次换景各做一次淡出和淡入，每次 4 × 5 帧。
+	for i in [2, 3, 6, 7, 8]:
+		expect[i] += 40
+	# 华容道换景前后都有对白，转场本身单独计时。
+	expect.insert(11, 40)
 	check(leave_frames.size() == 4, "three dismissed officers and one messenger")
 	for id in leave_frames:
-		expect[17 if id == 366 else 14] += leave_frames[id]
+		expect[18 if id == 366 else 15] += leave_frames[id]
 	check(lengths == expect, "FC timing plus offscreen steps " + str(lengths))
 	check(
 		(

@@ -13,6 +13,7 @@ var ui
 var host
 var field
 var cast := Cast.new()
+var enlist := preload("res://game/wu/enlistment.gd").new()
 var shiting := preload("res://game/wu/wu_shiting.gd").new()
 var voyage := preload("res://game/wu/wu_voyage.gd").new()
 var quests := preload("res://game/wu/wu_quests.gd").new()
@@ -50,11 +51,12 @@ func setup(front):
 	ui = front
 	host = ui.host
 	field = ui.field
-	for part in [shiting, town, voyage, residents, quests]:
+	for part in [shiting, town, voyage, residents, quests, enlist]:
 		part.ui = front
 
 
 func reset_visit():
+	enlist.waiting.clear()
 	wave = ""
 	drum_raid = false
 	chasing_lu = false
@@ -93,6 +95,9 @@ func _invitation():
 func _depart():
 	field.s.flags.erase("deferred_wu")
 	field.s.flags.wu = Stage.START.duplicate(true)
+	var released: int = ui.campaign.roster.release_letter_officers()
+	ui.campaign.roster.sync_story()
+	field.update_walk()
 	field.s.flags.recovery = 4
 	host.bgm.finale = false
 	host.bgm.late_chapter = true
@@ -100,7 +105,11 @@ func _depart():
 	residents.populate(ui.campaign.code)
 	town.populate(ui.campaign.code)
 	host.refresh()
-	speak([["刘备", "关羽、张飞、关兴已交还守印。可到各城的编成所调遣。"], ["军士", "洛阳西北，过荥阳关到孟津。只能在渡口上下船，沿途须自行掌舵。"]])
+	var orders := [["刘备", "关羽、张飞、关兴已交还守印。孔明须随军，其余将士可在编成所调遣。"]]
+	if released:
+		orders.append(["旁白", "受郑玄书信之邀的将士已辞行，随身行装已交还辎重。"])
+	orders.append(["军士", "洛阳西北，过荥阳关到孟津。只能在渡口上下船，沿途须自行掌舵。"])
+	speak(orders)
 
 
 func talk(slot: int) -> bool:
@@ -352,7 +361,11 @@ func _dialogue_pages(rows: Array) -> Array:
 		var enemy: bool = who in cast.names
 		var image: Texture2D
 		var actor := {}
-		if enemy:
+		if row.size() > 2 and row[2] is int:
+			enemy = true
+			image = field.army.face(row[2])
+			actor = {"side": 1, "id": row[2]}
+		elif enemy:
 			var person: String = "fang_bound" if mark == "束发 · 周鲂" else cast.names[who]
 			image = cast.portrait(person)
 			actor = {"side": 1, "wu_id": person}
@@ -502,8 +515,13 @@ func battle_result():
 	if win:
 		progress[wave] = true
 		for u in fight.sides[1]:
-			if u.has("wu_id") and u.wu_id not in progress.seen:
+			if not u.has("wu_id"):
+				continue
+			if u.wu_id not in progress.seen:
 				progress.seen.append(u.wu_id)
+			# 只有实际参战的武将收录决战曲。听审、撤军与因支线缺席者不补记。
+			if wave == "06":
+				progress["palace_" + u.wu_id] = true
 		rows = script(wave).win
 		if wave == "05":
 			rows = rows.duplicate()
@@ -582,14 +600,19 @@ func after_battle():
 
 func add_to_book(entries: Array):
 	# 只从普通进度中汇总，避免借用动作的江东武将写成袁术、张勋等人。
-	var seen: Array = progress.seen.duplicate() if active else []
+	var seen := {}
+	var campaigns := [progress] if active else []
 	for record in field.slots:
-		if record.has("state"):
-			for id in record.state.flags.get("wu", {}).get("seen", []):
-				if id not in seen:
-					seen.append(id)
+		if record.has("state") and record.state.flags.has("wu"):
+			campaigns.append(record.state.flags.wu)
+	for saved in campaigns:
+		for id in saved.seen:
+			seen[id] = seen.get(id, false) or saved.get("palace_" + id, false)
 	if seen.is_empty():
 		return
 	cast.prepare()
 	for key in cast.book:
-		entries.append(cast.collected(key, field.army) if key in seen else {})
+		var entry: Dictionary = cast.collected(key, field.army) if key in seen else {}
+		if seen.get(key, false):
+			entry.palace_battle = true
+		entries.append(entry)

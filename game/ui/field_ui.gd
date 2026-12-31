@@ -54,6 +54,7 @@ var timer := 0.
 var hit_pause := 0.
 var next_strike_sound := 0
 var fast := false
+var hit_shake := true
 var fast_text := false
 var remember := true
 var pixel := true
@@ -64,8 +65,9 @@ const MenuInput = preload("res://game/ui/field_input.gd")
 const Options = preload("res://game/ui/field_options.gd")
 const Layout = preload("res://game/ui/view_layout.gd")
 const DISPLAY_OPTIONS := Options.DISPLAY
-const CONFIG_ROWS := ["常用设置", "画面设置", "游戏辅助", "按键映射", "返回标题界面"]
-const CONFIG_HELP := ["语言、文字、音量、音乐、按键记忆", "字体、CRT 滤镜、视角、全屏等", "随机遇敌、穿墙、倍率、双倍行军", "键盘、手柄", "返回标题，保留当前进度"]
+const CONFIG_DIFFICULTY := 4
+const CONFIG_ROWS := ["常用设置", "画面设置", "游戏辅助", "按键映射", "游戏难度", "返回标题界面"]
+const CONFIG_HELP := ["语言、文字、音量、音乐、按键记忆", "字体、CRT 滤镜、视角、全屏等", "随机遇敌、穿墙、倍率、双倍行军", "键盘、手柄", "", "返回标题，保留当前进度"]
 const DEFAULT_KEYS := MenuInput.DEFAULT_KEYS
 const DEFAULT_PAD := MenuInput.DEFAULT_PAD
 const BASE_KEYS := MenuInput.BASE_KEYS
@@ -146,7 +148,10 @@ func load_prefs():
 
 func _apply_prefs(cfg: ConfigFile):
 	saved_slot = clampi(int(cfg.get_value("ui", "last_slot", 1)), 1, 15)
+	fight.difficulty = Battle.Difficulty.read(cfg)
 	fast = cfg.get_value("ui", "quick_battle", false)
+	var shake = cfg.get_value("ui", "hit_shake", true)
+	hit_shake = shake if shake is bool else true
 	fast_text = cfg.get_value("ui", "instant_text", false)
 	remember = cfg.get_value("ui", "remember", true)
 	pixel = cfg.get_value("ui", "pixel", true)
@@ -207,7 +212,8 @@ func _draw():
 		if combat and current.id != "inspect":
 			scale = Vector2.ONE
 			var shift := Vector2i.ZERO
-			if current.id == "play" and not fight.story_page:
+			# 只控制摄像机的位移。受击动作、伤害数字与回放帧序保持不变。
+			if hit_shake and current.id == "play" and not fight.story_page:
 				shift = fight.playback.screen_shift(
 					timer, playback_duration(), _pace_motion(), on_front_line, fast
 				)
@@ -221,8 +227,7 @@ func _draw():
 		paint.render(self)
 
 
-# 行军总览可以按 FC 宽度重排。仓库和图鉴等多列页面按内容宽度容纳，
-# 都在同一控件上绘制，不会改变同层对白框或行军镜头。
+# 只缩放居中当前页面，不改变同层对白框或行军镜头。
 func _fit_page() -> void:
 	var view := get_viewport_rect().size
 	var width: float = paint.page_width(self, view)
@@ -385,6 +390,9 @@ func back():
 			pages[-2].pos = current.pos
 		if current.id == "enemy_detail":
 			pages[-2].pos = current.extra.positions[current.pos]
+			host.bgm.audition(ui.Menu.HOME_TRACK)
+			if current.extra.get("menu_time", 0.) > 0.:
+				host.bgm.seek(current.extra.menu_time)
 		if current.id == "inspect":
 			ui.touch.set_inspecting_enemy(false)
 			# 详情页翻到另一位后，返回战场时光标也跟随该部将。
@@ -400,7 +408,9 @@ func back():
 
 
 func close():
-	var home_item: String = pages[0].title if home_load and not pages.is_empty() else ""
+	var home_item := ""
+	if home_load and not pages.is_empty():
+		home_item = pages[0].extra.get("home_item", pages[0].title)
 	pages.clear()
 	info = ""
 	if home_load:
@@ -455,6 +465,7 @@ func move_cursor(n: int):
 		current.pos = wrapi(current.pos + n, 0, current.rows.size())
 	if current.id == "enemy_detail":
 		current.extra.art_page = 0
+		_gallery_music()
 	var clear_reply: bool = not info.is_empty() and current.extra.has("greeting")
 	info = ""
 	if clear_reply:
@@ -618,7 +629,7 @@ func open_enemy_book():
 	start(true)
 	var entries: Array = records.shared.collection(records, host.grid != null)
 	ui.wu.add_to_book(entries)
-	show_book("图鉴", entries, open_enemy_detail)
+	show_book("武将图鉴", entries, open_enemy_detail)
 	if records.shared.dirty:
 		alert("图鉴暂未保存，请检查存档目录")
 
@@ -649,9 +660,15 @@ func open_enemy_detail(i: int):
 		"武将详情",
 		units.map(func(u): return u.name if u.has("wu_id") else army.who(u.id)),
 		func(_i): Painter.Gallery.change_page(current),
-		{"units": units, "positions": positions},
+		{"units": units, "positions": positions, "menu_time": host.bgm.get_playback_position()},
 		selected
 	)
+	_gallery_music()
+
+
+func _gallery_music() -> void:
+	var unit: Dictionary = current.extra.units[current.pos]
+	host.bgm.audition(ui.siege.gallery_track(unit))
 
 
 func names(ids: Array) -> Array:
@@ -1056,14 +1073,29 @@ func save_now(num: int):
 func open_settings(from_title := false):
 	if from_title:
 		start(true)
-	# 标题页只显示不依赖当前进度的三组设置。
-	var groups: Array = [0, 1, 3] if from_title else range(CONFIG_ROWS.size())
+	# 标题页可预选难度。读档时只有确认成功才切换到存档的难度。
+	var groups: Array = [0, 1, 3, CONFIG_DIFFICULTY] if from_title else range(CONFIG_ROWS.size())
 	var names := groups.map(func(i): return CONFIG_ROWS[i])
-	go("config", "设置", names, func(i): settings(groups[i]), {"groups": groups})
+	go("config", "游戏设置" if from_title else "设置", names, func(i): settings(groups[i]), {"groups": groups})
+
+
+func set_difficulty(level: int) -> bool:
+	if level == fight.difficulty:
+		return true
+	fight.difficulty = level
+	return save_prefs()
+
+
+func _confirm_difficulty(level: int):
+	if set_difficulty(level):
+		back()
 
 
 func settings(index: int):
-	if index == 4:
+	if index == CONFIG_DIFFICULTY:
+		go("difficulty", CONFIG_ROWS[index], Battle.Difficulty.NAMES, _confirm_difficulty, {}, fight.difficulty)
+		return
+	if index == 5:
 		pages.clear()
 		ui.title()
 		return
@@ -1084,9 +1116,17 @@ func option(index: int) -> Array:
 
 
 func _touch_setting(point: Vector2) -> void:
-	if not visible or pages.is_empty() or current.id != "settings" or current.rows != DISPLAY_OPTIONS:
+	if not visible or pages.is_empty():
 		return
 	var local := get_global_transform().affine_inverse() * point
+	if current.id == "difficulty":
+		var row := Painter.difficulty_at(local, false)
+		if row >= 0:
+			current.pos = row
+			accept()
+		return
+	if current.id != "settings" or current.rows != DISPLAY_OPTIONS:
+		return
 	for option in touch_options:
 		if option[0].has_point(local):
 			menu_pad.stop()
@@ -1103,7 +1143,9 @@ func preference_config() -> ConfigFile:
 	var cfg := ConfigFile.new()
 	var opts = {
 		"last_slot": saved_slot,
+		"difficulty": fight.difficulty,
 		"quick_battle": fast,
+		"hit_shake": hit_shake,
 		"instant_text": fast_text,
 		"remember": remember,
 		"outline": host.paper.outlined,
@@ -1275,12 +1317,14 @@ func service(row: Dictionary, greeting := ""):
 			)
 			market_tab(0)
 		0x56:
+			var commands := ["查看部将", "编入队伍", "离开队伍"]
+			if ui.wu.active:
+				commands.append_array(["解雇部将", "结束编成"])
+			else:
+				commands.append("离开")
 			go(
-				"shop",
-				"编成所",
-				["查看部将", "编入队伍", "离开队伍", "离开"],
-				office,
-				{"greeting": greeting, "office": true, "cancel": office.bind(3)}
+				"shop", "编成所", commands, office,
+				{"greeting": greeting, "office": true, "cancel": office.bind(-1)}
 			)
 		0x79, 0x7a:
 			go("shop", "役所", ["保存记录", "读取记录", "离开"], _record_service, {"greeting": greeting})
@@ -1550,9 +1594,34 @@ func office_reply(event: String, id := 0):
 
 func transfer_officer(id: int, joining: bool):
 	ui.campaign.roster.transfer(id, joining)
+	_refresh_office_party()
+
+
+func _refresh_office_party():
 	if ui.wu.unlocked and ui.campaign.code == "9A":
 		ui.wu.residents.attendants()
 	update_walk()
+
+
+func _ask_dismissal(id: int):
+	var name: String = army.who(id)
+	if s.advisor == id:
+		name = "军师" + name
+	confirm("解雇%s？行装将退回辎重。" % name, _dismiss_officer.bind(id), "解雇")
+
+
+func _dismiss_officer(id: int):
+	var roster = ui.campaign.roster
+	if not roster.is_surrendered_officer(id):
+		back()
+		alert("只能解雇东征后招降的武将。")
+		return
+	if not roster.dismiss(id):
+		office_reply("last", id)
+		return
+	_refresh_office_party()
+	back()
+	alert("已解雇%s，行装已退回辎重。" % army.who(id))
 
 
 func office(k: int):
@@ -1587,16 +1656,28 @@ func office(k: int):
 					if Army.Deployment.locked(s, id):
 						office_reply("adviser" if id == rules.special else "locked", id)
 						return
-					if army.active().size() <= 1:
+					if army.active().size() <= 1 and (not ui.wu.active or army.standing(id)):
 						office_reply("last", id)
 						return
 					transfer_officer(id, false)
 					office_reply("left", id)
 			)
+		3:
+			if not ui.wu.active:
+				office_reply("cancel")
+				return
+			var ids: Array = (s.order + s.reserve).filter(ui.campaign.roster.is_surrendered_officer)
+			# members 的空列表代表全队，这里必须先处理没有降将的情况。
+			if ids.is_empty():
+				alert("尚无可解雇的降将。")
+				return
+			members("要解雇哪位降将？", _ask_dismissal, ids)
+			current.extra.dismissal = true
+			return
 		_:
 			office_reply("cancel")
 			return
-	current.extra.cancel = office.bind(3)
+	current.extra.cancel = office.bind(-1)
 
 
 # 日版 $8CCB–$8CEB 只保留最后丢下的一件。坐标随地图原点换算，
@@ -1787,6 +1868,9 @@ func _deploy_local(group: int) -> int:
 		if not host.history.is_empty() and host.history[0][0] < 2:
 			source = Vector2i(host.history[0][1] / 16.)
 		area.region = Regions.region(source, s.flags.get("overseas", false), sailing)
+		area.aboard = sailing
+		if ui.wu.active and not s.flags.get("overseas", false):
+			area.old_battle = source
 		if sailing:
 			forced = 3
 	fight.start(army, group, forced if forced else land, area)
@@ -2466,13 +2550,13 @@ func settle():
 
 func finish_story_victory():
 	# 日版 $BE15 清掉背水、静寂和八卦等临时阵形后才进洛阳第二战。保留普通阵。
-	EnemyBook.record(fight, host.maps[host.index].name)
+	EnemyBook.record(fight, host.maps[host.index].name, ui.siege.track())
 	fight.finish(true)
 	end_combat()
 
 
 func finish_scene():
-	EnemyBook.record(fight, host.maps[host.index].name)
+	EnemyBook.record(fight, host.maps[host.index].name, ui.siege.track())
 	fight.finish()
 	end_combat()
 
@@ -2509,7 +2593,7 @@ func offer_zhou_cang():
 
 
 func show_result():
-	EnemyBook.record(fight, host.maps[host.index].name)
+	EnemyBook.record(fight, host.maps[host.index].name, ui.siege.track())
 	fight.finish()
 	if ui.campaign.step >= 0:
 		var enemy := _army_name(fight.sides[1][0].title)
@@ -2576,9 +2660,17 @@ func end_combat():
 		ui.xuzhou()
 	update_walk()
 	close()
-	if event or host.bgm.in_battle_music() or host.bgm.current_track in [host.bgm.VICTORY, host.bgm.DEFEAT, host.bgm.LEVEL_UP]:
+	# 赤壁战后仍在追船。第 29 战后先播放靠岸，再由乌林镜头恢复陆地曲。
+	var pursuing: bool = ui.campaign.chapter == 4 and fight.fixed in [28, 29] and (
+		fight.ended == "pursuit" or fight.ended == "win"
+	)
+	if pursuing:
+		host.bgm.enter_battle(ui.siege.track())
+	elif event or host.bgm.in_battle_music() or host.bgm.current_track in [host.bgm.VICTORY, host.bgm.DEFEAT, host.bgm.LEVEL_UP]:
 		host.bgm.return_to_map()
 	if event:
 		ui.wu.after_battle()
 	else:
 		ui.campaign.after_battle(fight.fixed, fight.ended)
+		if fight.fixed == Battle.RANDOM_ENCOUNTER and fight.ended == "win" and ui.wu.active:
+			ui.wu.enlist.after_battle(fight)

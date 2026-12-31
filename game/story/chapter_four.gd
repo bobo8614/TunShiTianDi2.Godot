@@ -264,6 +264,7 @@ static func after_battle(_step: int, group: int, outcome: String) -> Array:
 		return []
 	match group:
 		28:
+			# 镜头跳转沿用 $BFED / $BFE5 的四级明暗，每级五帧。
 			# $B9AD–$BAA5：逃船先上行 16 帧，传令时另两船出发。西行 24 格后换到追击镜头。
 			return [
 				["chibi_view", "naval_start", Vector2i(312, 178)],
@@ -272,7 +273,9 @@ static func after_battle(_step: int, group: int, outcome: String) -> Array:
 				["pan", "naval_escape", "", int(Paths.loop_at(0x779f8).frames)],
 				["say", "277"],
 				["pan", "naval_west", "L".repeat(Paths.tiles(0x77a30))],
+				["fade", "out", 5],
 				["chibi_view", "naval_close", Vector2i(326, 170)],
+				["fade", "in", 5],
 				["pan", "naval_close", "L".repeat(Paths.tiles(0x77a88) + Paths.tiles(0x77aa2))],
 				["battle", 29]
 			]
@@ -280,7 +283,9 @@ static func after_battle(_step: int, group: int, outcome: String) -> Array:
 			# $BAD1、$BB13 乌林。曹军靠岸，赵云在鼓响之后由左至右冲出。
 			return [
 				["pan", "naval_land", "", int(Paths.loop_at(0x77ae7).frames)],
+				["fade", "out", 5],
 				["chibi_view", "wulin_ready", Vector2i(268, 164)],
+				["fade", "in", 5],
 				["say", "27d"],
 				["cue", "wulin"],
 				["march", [[95, 0x77b4a, false]]],
@@ -295,14 +300,20 @@ static func after_battle(_step: int, group: int, outcome: String) -> Array:
 				["pan", "flee", "D".repeat(Paths.tiles(0x77b7c))],
 				["say", "27f"],
 				["pan", "flee", "D".repeat(Paths.tiles(0x77b89))],
+				["fade", "out", 5],
 				["chibi_view", "provisions", Vector2i(21, 44)],
+				["fade", "in", 5],
 				["march", Paths.orders(0x77be7, {4: 92, 5: 93})],
 				["say", "280"],
 				["pan", "provisions", "D".repeat(Paths.tiles(0x77c10))],
+				["fade", "out", 5],
 				["chibi_view", "camp", Vector2i(268, 173)],
+				["fade", "in", 5],
 				["say", "281"],
 				["pan", "camp", "L".repeat(Paths.tiles(0x77c47))],
+				["fade", "out", 5],
 				["chibi_view", "hulu_ready", Vector2i(263, 160)],
+				["fade", "in", 5],
 				["say", "282"],
 				["cue", "hulu"],
 				["march", [[18, 0x77caf, false]]],
@@ -316,7 +327,9 @@ static func after_battle(_step: int, group: int, outcome: String) -> Array:
 				["chibi_view", "road", Vector2i(256, 153)],
 				["march", [[63, 0x77d20, false]]],
 				["say", "285"],
+				["fade", "out", 5],
 				["chibi_view", "huarong_ready", Vector2i(251, 145)],
+				["fade", "in", 5],
 				["say", "286"],
 				["cue", "huarong"],
 				["march", [[59, 0x77d47, false]]],

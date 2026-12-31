@@ -3,6 +3,9 @@ extends RefCounted
 
 
 static func opening(ui, through_audience := false) -> void:
+	# 旧流程用例从开始游戏进入，按确认保留当前档位。直接进入序章的用例不多按一次。
+	if ui.mode == ui.Mode.MENU and ui.title_screen.difficulty_cursor >= 0:
+		ui.touch_key(KEY_ENTER, false)
 	var intro = ui.title_screen.opening
 	for tick in 4096:
 		if ui.mode != ui.Mode.PROLOGUE:

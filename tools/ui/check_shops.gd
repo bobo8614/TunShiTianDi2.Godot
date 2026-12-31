@@ -211,7 +211,7 @@ func service_menu(a, src: int) -> void:
 			ui.advance(4.2)
 			for id in army.active():
 				check(army.member(id).hp == army.maximum(id), "inn heals " + city_here)
-			check(ui.words.text == "天亮了！\n祝诸位一路平安！", "inn morning " + city_here)
+			check(ui.words.text == "早上好\n今天还请继续努力", "inn morning " + city_here)
 			key(KEY_Z)
 			ui.advance(.5)
 			check(ui.mode == ui.Mode.FIELD and not people.speaker, "inn closed " + city_here)

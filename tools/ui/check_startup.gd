@@ -31,7 +31,7 @@ func inspect_startup(boot, elapsed: float) -> bool:
 	if "--fast" in flags and boot.touch and not menu:
 		menu = true
 		music = boot.bgm
-		for code in [KEY_ENTER, KEY_ENTER, KEY_ESCAPE]:
+		for code in [KEY_ENTER, KEY_ENTER, KEY_ENTER, KEY_ESCAPE]:
 			key(boot, code)
 		return true
 	if boot._publisher:
@@ -96,7 +96,9 @@ func inspect_startup(boot, elapsed: float) -> bool:
 		snap("first-menu")
 		if "--play" in flags:
 			key(boot, KEY_ENTER)
+			key(boot, KEY_ENTER)
 		elif "--settings" in flags:
+			key(boot, KEY_UP)
 			key(boot, KEY_UP)
 			key(boot, KEY_ENTER)
 		elif "--load" in flags:
@@ -107,6 +109,7 @@ func inspect_startup(boot, elapsed: float) -> bool:
 			key(boot, KEY_ENTER)
 			key(boot, KEY_X)
 			key(boot, KEY_UP)
+			key(boot, KEY_ENTER)
 			key(boot, KEY_ENTER)
 		elif "--cursor" in flags:
 			key(boot, KEY_DOWN)
@@ -131,7 +134,7 @@ func verify_action(game) -> bool:
 		return (
 			ui.mode == ui.Mode.COMMAND
 			and ui.field.home_load
-			and ui.field.current.rows == ["常用设置", "画面设置", "按键映射"]
+			and ui.field.current.rows == ["常用设置", "画面设置", "按键映射", "游戏难度"]
 		)
 	if "--load" in flags:
 		return ui.mode == ui.Mode.COMMAND and ui.field.current.id == "slots"

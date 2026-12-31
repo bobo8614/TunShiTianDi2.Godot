@@ -35,6 +35,22 @@ godot --headless --path . --script res://tools/battle/check_battle_modifiers.gd
 
 `tools/fixtures/` 里有战斗、阵法、行军和训练的输入与预期结果，打包时不带进游戏。部分逐帧对照脚本还会读本地的 `build/fc2-run/` 记录。仓库不附这些外部记录，运行游戏和上面的检查都用不到它们。
 
+## 难度、存档与洞窟
+
+```sh
+godot --headless --path . --script res://tools/ui/check_difficulty.gd
+godot --headless --path . --script res://tools/audio/check_gallery_music.gd
+godot --headless --path . --script res://tools/story/check_legacy_expedition.gd
+godot --path . --script res://tools/rendering/check_cave_cover.gd
+godot --path . --script res://tools/rendering/check_cave_cover.gd -- --phone-view
+godot --path . --script res://tools/world/check_caves.gd
+godot --path . --script res://tools/battle/check_battle_numbers.gd
+```
+
+`check_difficulty.gd` 检查新开局、两处设置、旧存档、三档重读、野战指令及解阵和解策的决策时点。带窗口和 `-- --output=目录` 运行可另存界面截图。存档仍为第 1 版，新增可选的顶层字段 `difficulty`，0、1、2 分别代表简单、困难、极难。没有该字段的存档按 2 读取。设置文件首次创建时默认 0。
+
+`check_legacy_expedition.gd` 在隔离目录生成旧式伐吴节点，检查来源不符、校验失败、序号轮换、主档备份和续玩存读。洞窟测试需要图形窗口。桌面加 `--phone-view` 可检查移动端渲染路径。
+
 ## 平魏后自由行军
 
 在独立用户目录下运行以下检查。它们会建立测试队伍和临时记录，无需个人存档。
@@ -47,6 +63,7 @@ godot --headless --path . --script res://tools/world/check_wu_world.gd
 godot --headless --path . --script res://tools/world/check_wu_passes.gd
 godot --headless --path . --script res://tools/world/check_wu_towns.gd
 godot --headless --path . --script res://tools/story/check_wu_patrol.gd
+godot --headless --path . --script res://tools/story/check_wu_enlistment.gd
 godot --headless --path . --script res://tools/story/check_wu_yiling.gd
 godot --headless --path . --script res://tools/story/check_wu_shiting.gd
 godot --headless --path . --script res://tools/story/check_wu_departures.gd
@@ -56,11 +73,15 @@ godot --headless --path . --script res://tools/story/check_wu_gifts.gd
 godot --headless --path . --script res://tools/battle/check_wu_battles.gd
 ```
 
+`check_wu_enlistment.gd` 校验七区远近地点的武将名单、水陆编队、信武将离队、重名排除、招降付费、兵力成长、智力学习表和大名册存读。带图形窗口可加 `-- --output=目录` 查看陆战、招降和甲板画面。
+
 路线检查会实际走格、对话、布置战斗和读写存档，部分战斗指定胜负以覆盖后续事件。要检查真实回合的出招、伤害与战果，运行 `check_wu_battles.gd`。用已有主线流程测试档复查时，可在命令末尾加 `-- --story-record`，脚本会读取测试用户目录下的 `isolated_playthrough1/07.sav`。
 
 ## 掌机画面检查
 
 用图形窗口依次检查十组分辨率，覆盖 1∶1、4∶3、3∶2、16∶10 和 16∶9。脚本会核对行军和战斗人物原帧、对白、武将间距、满兵力条宽度，以及直接点选武将无效、用方向键和 A 键选将有效。加 `--output` 可保存原尺寸截图。
+
+行军菜单、设置和画面设置另加四组窗口尺寸，覆盖 16∶10 临界宽度、18∶9、20∶9 和 21∶9。脚本分别在显示和隐藏虚拟按键时，用 1280×720 的面板位置和尺寸核对所有窗口的居中与等比缩放。
 
 ```sh
 godot --path . --script res://tools/ui/check_handheld_view.gd -- --output=res://build/handheld/desktop
@@ -82,10 +103,10 @@ godot --path . --rendering-driver opengl3_angle --script res://tools/ui/check_ha
 
 ## Windows x64
 
-在 Godot 的“项目 → 导出”中选择 `Windows 1.1.1` 即可生成程序和同名 PCK。从命令行导出前，请先创建 `build/` 目录。
+在 Godot 的“项目 → 导出”中选择 `Windows 1.1.2` 即可生成程序和同名 PCK。从命令行导出前，请先创建 `build/` 目录。
 
 ```sh
-godot --headless --path . --export-release "Windows 1.1.1" build/game.exe
+godot --headless --path . --export-release "Windows 1.1.2" build/game.exe
 ```
 
 要生成附带说明和许可文件的压缩包，使用 Python 3.11 或更高版本运行打包脚本。

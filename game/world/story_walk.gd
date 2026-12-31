@@ -315,6 +315,12 @@ func frame(host):
 		host.spots[0] = host.pos
 		host.gait = March.advance_gait(host.gait, false)
 		return
+	# $C9D2 在赵云、张飞、斥候和关羽上前时也推进曹操的原地步态。
+	# 跟镜头移动时由 npc_frame 的独立步态处理，不能重复累加。
+	if party.is_empty() and host.people.cue in ["wulin", "provisions", "hulu", "road", "huarong", "release"]:
+		var cao = host.people.by_slot(56)
+		if cao:
+			cao.gait = March.advance_gait(cao.gait, false)
 	for path in paths:
 		npc_frame(host, path)
 	var index := ticks - delay

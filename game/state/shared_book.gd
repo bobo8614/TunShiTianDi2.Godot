@@ -15,7 +15,7 @@ func valid(value, records) -> bool:
 	if not Book.valid(value.get("enemy_book")) or not value.get("ally_book") is Dictionary:
 		return false
 	for key in value.ally_book:
-		if not key is String or str(int(key)) != key or not Book.recruitable(int(key)):
+		if not key is String or str(int(key)) != key or not Book.recruitable(int(key), value.ally_book[key]):
 			return false
 		var row = value.ally_book[key]
 		if not row is Dictionary or not row.get("level") is int or row.level < 1 or row.level > 99:
@@ -56,7 +56,7 @@ func _merge_allies(records, state: Dictionary) -> void:
 		entries.merge(waiting.members, true)
 	entries.merge(state.members, true)
 	for key in entries:
-		if not key is String or not Book.recruitable(int(key)):
+		if not key is String or not Book.recruitable(int(key), entries[key]):
 			continue
 		var entry = entries[key]
 		if not entry is Dictionary or entry.is_empty():
@@ -76,6 +76,8 @@ func _merge_allies(records, state: Dictionary) -> void:
 			"guest": bool(entry.get("guest", int(key) in Book.Rules.LU and state.flags.has("vanguard"))),
 			"adopted": key == "9" and state.flags.get("guan_ping_adopted", false)
 		}
+		if entry.get("surrendered", false):
+			snapshot.surrendered = true
 		if old != snapshot and records.valid_wear(wear, int(key)):
 			snapshot.wear = wear.duplicate(true)
 			allies[key] = snapshot

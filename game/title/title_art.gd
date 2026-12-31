@@ -44,7 +44,8 @@ func fit(view: Vector2) -> void:
 	var ratio := Layout.fc_scale(view)
 	var zoom := LOGO.size.x / LOGO_SIZE.x * ratio
 	# 方屏直接保留原版标题占屏比例，避免 2.81 倍被截成 2 倍。
-	scale = Vector2.ONE * (floorf(zoom) if zoom >= 1. and view.x >= 1.6 * view.y else zoom)
+	var phone := preload("res://game/ui/touch_layout.gd").phone_view()
+	scale = Vector2.ONE * (floorf(zoom) if not phone and zoom >= 1. and view.x >= 1.6 * view.y else zoom)
 	var center := (view - SCREEN_SIZE * ratio) * .5 + LOGO.get_center() * ratio
 	position = (center - LOGO_SIZE * scale * .5).round()
 

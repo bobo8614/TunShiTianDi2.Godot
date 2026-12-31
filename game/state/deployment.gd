@@ -6,7 +6,8 @@ const Five = preload("res://game/story/chapter_five.gd")
 const Three = preload("res://game/story/chapter_three.gd")
 const Four = preload("res://game/story/chapter_four.gd")
 const Tables = preload("res://game/story/field_tables.gd")
-static var office: Dictionary = Tables.data.office
+# 原卡名册为 64 格。本作只扩充编成所，不改变行军、出战或仓库容量。
+static var office: Dictionary = Tables.data.office.merged({"capacity": 256}, true)
 static var entry: Dictionary = Tables.data.deployment
 static var fixed := PackedInt32Array(office.fixed)
 const March = preload("res://game/state/march_effects.gd")
@@ -105,9 +106,9 @@ static func stationed(s: Dictionary, id: int) -> bool:
 	if f.has("pursuit") or f.has("vanguard") or f.has("changban"):
 		return id not in s.order
 	var stage: int = f.get("chapter_six", -1)
-	# 魏平后关张、关兴已回洛阳。东征可在普通编成所请他们同行。
-	if id in [2, 3, 4] and f.has("wu"):
-		return false
+	# 接诏以后，已入军的武将都从原有编成所调遣。刘备留在洛阳接受复命。
+	if f.has("wu"):
+		return id == 1
 	if id == 7:
 		return (
 			(s.chapter >= 4 and not f.get("chen_returned", false))
@@ -135,8 +136,9 @@ static func locked(s: Dictionary, id: int) -> bool:
 	# $918A / $9285 禁止手动离队的武将，另含当前剧情的同行者。
 	if ambush(s) or s.flags.has("pursuit") or s.flags.has("vanguard") or s.flags.has("changban"):
 		return true
-	if s.flags.has("wu") and id in [2, 3, 4]:
-		return false
+	# 伐吴与复命后只固定诸葛亮。军师职务与武将身份分开判断。
+	if s.flags.has("wu"):
+		return id == 8
 	# 涪水会合后重新应邀的庞统不再占入蜀军师的固定席位。
 	if id == int(office.special):
 		return not Rift.recruited(s.flags, id)
@@ -153,6 +155,8 @@ static func locked(s: Dictionary, id: int) -> bool:
 # $918A 只限制手动离队。$8095 满员时把新人送到编成所，$B7CC 也会单独
 # 登记姜维。已经随队的固定武将仍要保留，候补只在剧情点将时归队。
 static func must_march(s: Dictionary, id: int) -> bool:
+	if s.flags.has("wu"):
+		return id == 8
 	if id in LU or not locked(s, id) or stationed(s, id):
 		return false
 	if s.chapter != 6 or id in s.order:

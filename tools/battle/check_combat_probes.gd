@@ -13,7 +13,7 @@ var audio_checks := 0
 class ProbeArmy:
 	extends Army
 
-	func maximum(_id: int, _lv := 0) -> int:
+	func maximum(_id: int, _lv := 0, _entry = null) -> int:
 		return 7968
 
 
@@ -135,8 +135,37 @@ func visibility(v: Dictionary):
 		compare(got == v.shown[at][1], "visibility", "%s t%d %d vs %d" % [v.name, t, got, v.shown[at][1]])
 
 
+# 玩家不能原地重布本阵。另将原卡的同一条命令换到敌方，保留逐帧显隐、战报和耗时校验。
+static func mirror_formation(v: Dictionary) -> Dictionary:
+	var enemy := v.duplicate(true)
+	enemy.caster += 5
+	enemy.target += 5
+	for key in ["forms", "until", "gate", "initial", "expected_forms", "expected_until", "expected_status"]:
+		enemy[key].reverse()
+	for key in ["hp", "maximum", "strength", "iq", "ac", "orders", "expected_hp"]:
+		enemy[key] = v[key].slice(5) + v[key].slice(0, 5)
+	for visible in enemy.shown:
+		visible[1] = ((visible[1] & 31) << 5) | ((visible[1] >> 5) & 31)
+	# 预付的敌方指令不花费我方谋略点。
+	enemy.expected_spent = v.spent
+	return enemy
+
+
 func exercise(v: Dictionary):
 	prepare(v)
+	if v.kind == "form" and v.caster < 5 and Army.same_formation(v.spell, v.forms[0]):
+		var before: Dictionary = b.buffs[0].duplicate(true)
+		same(v, "recast handled", b.step(), true)
+		same(v, "recast state", b.buffs[0], before)
+		same(v, "recast hp", snapshot(), v.hp)
+		same(v, "recast cost", party.state.spent, v.spent)
+		same(v, "recast input", b.inputs, v.rng)
+		same(v, "recast errors", b.errors, [])
+		same(v, "recast ticks", b.playback.ticks, 0)
+		same(v, "recast audio", b.playback.sounds, [])
+		same(v, "recast queue", b.queue, [])
+		v = mirror_formation(v)
+		prepare(v)
 	var attack: bool = v.kind == "hit" or v.item in [0x58, 0x5b]
 	var pages := []
 	var sounds := []

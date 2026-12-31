@@ -220,7 +220,7 @@ func run():
 	choose(1)
 	check(
 		(
-			field.current.rows == [10, 19, 7, 8, 9, 11, 17, 18, 21]
+			field.current.rows == [10, 19, 7, 8, 9, 23, 11, 17, 18, 21]
 			and app.tilted
 			and app.hdr_enabled
 			and not field.crt.visible

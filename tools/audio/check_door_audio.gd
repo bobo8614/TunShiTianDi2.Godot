@@ -24,6 +24,8 @@ func game(enhanced: bool):
 		key(KEY_Z)
 	else:
 		key(KEY_Z)
+	check(ui.title_screen.difficulty_cursor == 0, "easy selected")
+	key(KEY_Z)
 	check(ui.mode == ui.Mode.PROLOGUE and app.sfx.stereo == enhanced, "direct opening keeps sound effects")
 	slot = fx._turn
 	preload("res://tools/support/dialogue_steps.gd").opening(ui)

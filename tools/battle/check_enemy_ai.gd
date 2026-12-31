@@ -445,6 +445,7 @@ func countermeasures():
 
 func _initialize():
 	party.db = Army.integers(preload("res://data/system.json").data.duplicate(true))
+	b.difficulty = Battle.Difficulty.EXPERT
 	party.rng.seed = 830242
 	sweep()
 	patrol_queue()

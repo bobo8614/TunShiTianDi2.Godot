@@ -1,8 +1,8 @@
 extends "res://tools/check_system.gd"
 ## 只在独立存档目录中操作，覆盖首次启动、局中返回、备份和损坏的记录。
 
-const EMPTY_MENU := ["开始游戏", "读取记录", "图鉴", "设置"]
-const SAVED_MENU := ["开始游戏", "读取记录", "删除存档", "图鉴", "设置"]
+const EMPTY_MENU := ["开始游戏", "读取记录", "武将图鉴", "游戏设置", "退出游戏"]
+const SAVED_MENU := ["开始游戏", "读取记录", "删除存档", "武将图鉴", "游戏设置", "退出游戏"]
 
 
 func pad(button: JoyButton):
@@ -126,11 +126,18 @@ func run():
 	check(ui.mode == ui.Mode.MENU and menu.rows == EMPTY_MENU, "no delete entry on first boot")
 	await snap("empty-menu")
 	key(KEY_UP)
-	check(menu.cursor == 3 and menu.rows[menu.cursor] == "设置", "wrap to fourth entry")
+	check(menu.rows[menu.cursor] == "退出游戏", "exit stays last")
+	key(KEY_Z)
+	check(field.current.id == "confirm" and field.current.rows == ["取消", "退出"] and field.current.pos == 0, "exit defaults to cancel")
+	await snap("confirm-exit")
+	key(KEY_Z)
+	check(ui.mode == ui.Mode.MENU and menu.rows[menu.cursor] == "退出游戏", "cancel exit restores cursor")
+	key(KEY_UP)
+	check(menu.rows[menu.cursor] == "游戏设置", "settings before exit")
 	await select_menu_row(2)
 	check(ui.mode == ui.Mode.COMMAND and field.current.id == "enemy_book", "third command opens collection")
 	key(KEY_X)
-	check(menu.rows[menu.cursor] == "图鉴", "restore collection cursor")
+	check(menu.rows[menu.cursor] == "武将图鉴", "restore collection cursor")
 	key(KEY_UP)
 	key(KEY_Z)
 	check(field.current.title == "读取记录" and not field.show_slots, "load list still accessible without saves")
@@ -155,6 +162,7 @@ func run():
 	check(DirAccess.rename_absolute(only_backup, only_backup + ".bak") == OK, "backup only fixture")
 	ui.home()
 	check(menu.rows == SAVED_MENU, "backup alone enables delete once")
+	key(KEY_UP)
 	key(KEY_UP)
 	ui.advance(menu.IDLE_TICKS / 60.)
 	check(ui.mode == ui.Mode.ATTRACT, "idle with settings selected")

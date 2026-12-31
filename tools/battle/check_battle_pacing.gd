@@ -206,13 +206,7 @@ func check_recast(v: Dictionary) -> void:
 	check(battle.buffs[0] == before and ui.army.state.spent == v.spent, v.name + " no renewal or cost")
 	check(battle.inputs == v.rng and battle.errors.is_empty(), v.name + " no player rolls")
 	check(battle.playback.ticks == 0 and voice == sfx._turn, v.name + " no duplicate clip")
-	var enemy := v.duplicate(true)
-	enemy.caster += 5
-	enemy.target += 5
-	enemy.forms.reverse()
-	enemy.until.reverse()
-	enemy.hp = v.hp.slice(5) + v.hp.slice(0, 5)
-	Probe.prepare_command(enemy, battle, ui.army)
+	Probe.prepare_command(Probe.mirror_formation(v), battle, ui.army)
 
 
 func run():

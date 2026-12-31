@@ -57,6 +57,7 @@ var interior_lights: Layout.RoomLights
 const CaveLights = preload("res://game/rendering/cave_lights.gd")
 var cave_lights: CaveLights
 var walls: WallSet
+var _cave_shadow_shader: Shader
 var terrain := SubViewport.new()
 var plan := ColorRect.new()
 var backdrop := ColorRect.new()
@@ -645,6 +646,28 @@ func draw_actor(
 		blob.position = p + Vector2(.035, .05) * s
 	actor.material.set_shader_parameter("foot", at)
 	common(actor.material)
+	if city.cave:
+		_cave_mask(actor.material, at)
+		if blob.visible:
+			if not blob.material:
+				# 首次进洞才在主线程取着色器。启动页关窗时，后台读图不需等待渲染线程。
+				if not _cave_shadow_shader:
+					_cave_shadow_shader = load("res://game/paper/cave_shadow.gdshader")
+				blob.material = make_material(_cave_shadow_shader, false)
+			_cave_mask(blob.material, at)
+	else:
+		blob.material = null
+
+
+# 人物和脚影随镜头投影，和地面的原始图层共用一次格网采样。NPC 也走这条路径。
+func _cave_mask(mat: ShaderMaterial, at: Vector2) -> void:
+	_camera(mat)
+	for id in ["plan_grid", "layers", "slope_map", "world_size"]:
+		mat.set_shader_parameter(id, backdrop.material.get_shader_parameter(id))
+	mat.set_shader_parameter("foot", at)
+	mat.set_shader_parameter("foot_level", elevation(at))
+	mat.set_shader_parameter("lift", stair_lift())
+	mat.set_shader_parameter("stone_rise", wall_height() if city.platforms else 0.)
 
 
 func shadow_width() -> float:
@@ -942,6 +965,10 @@ func _shade_layer(material: ShaderMaterial, view: PieceProjection, lod: float) -
 
 func set_projection(mat: ShaderMaterial):
 	common(mat)
+	_camera(mat)
+
+
+func _camera(mat: ShaderMaterial) -> void:
 	mat.set_shader_parameter("pivot", pivot)
 	mat.set_shader_parameter("eye", eye)
 	mat.set_shader_parameter("zoom", zoom)

@@ -364,10 +364,9 @@ func verify_formation():
 	await shot("rush")
 	for side in 2:
 		for j in 5:
-			var advance := roundi(16. * clampf(720. * root.size.x / root.size.y, 768., 1280.) / 256.)
 			check(
-				stage.units[side * 5 + j].position.x + 84 == 640 + [-advance, advance][side],
-				"FC rush center " + str(side) + "/" + str(j)
+				stage.units[side * 5 + j].position.x + 84 == [560, 720][side],
+				"rush text clearance " + str(side) + "/" + str(j)
 			)
 	stage.present(app, 3)
 	for n in 24:

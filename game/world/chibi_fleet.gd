@@ -5,6 +5,7 @@ const Frames = preload("res://game/world/boat_frames.gd")
 var boats: Array[Sprite2D] = []
 var graphics := []
 var captain_id := -1
+var _last_tick := 0
 
 
 func hide():
@@ -51,7 +52,11 @@ func display(host, tilted: bool, origin: Vector2, scale_factor: float):
 			Frames.load_frames(true, true),
 			Frames.load_frames(true, false, 0)
 		]
-	var rows := positions(host.people.cue, host.front.campaign.walk_scene.ticks)
+	# 转场期间冻结末帧。新镜头从零帧开始，不把淡入淡出的时间算作船的行程。
+	var walk = host.front.campaign.walk_scene
+	if walk.transition != "out":
+		_last_tick = 0 if walk.transition == "in" else walk.ticks
+	var rows := positions(host.people.cue, _last_tick)
 	for i in rows.size():
 		if i == boats.size():
 			var node := Sprite2D.new()
@@ -64,7 +69,9 @@ func display(host, tilted: bool, origin: Vector2, scale_factor: float):
 		var d: Vector2 = rows[i][2]
 		# 同一组 $10 原帧在此有两艘。第二艘追船不随玩家更换队首。
 		var design: int = 2 if host.people.cue == "naval_escape" and i == 1 else rows[i][0]
-		boat.texture = graphics[design][(4 if d.x else 0) + (int(host.elapsed * 5.) & 1)]
+		# 原卡 $05A0 每 32 帧换姿，首段北行的 16 帧也计入曹军逃船。
+		var elapsed := _last_tick + (16 if host.people.cue == "naval_escape" else 0)
+		boat.texture = graphics[design][(4 if d.x else 0) + ((elapsed >> 5) & 1)]
 		boat.z_index = 10 + roundi(point.y / 4.)
 		if tilted:
 			var foot: Vector2 = point / 16. + Vector2(0, host.front.campaign.ferry.WATERLINE)
@@ -73,4 +80,27 @@ func display(host, tilted: bool, origin: Vector2, scale_factor: float):
 		else:
 			boat.position = origin + (point + Vector2(0, 8)) * scale_factor
 			boat.scale = Vector2.ONE * scale_factor
+		_fit_edge(host, boat, rows[i][1], tilted, origin, scale_factor, i)
 		boat.show()
+
+
+# FC 顶边在相对坐标 -128，追船从右边 +112 入镜。宽屏及低透视看得更远，
+# 只补足进出画面的投影距离，保留原有的相遇时刻、落脚点和方向。
+func _fit_edge(host, boat: Sprite2D, offset: Vector2, tilted: bool, origin: Vector2, scale_factor: float, index: int):
+	var cue: String = host.people.cue
+	if not index or cue not in ["naval_escape", "naval_close"]:
+		return
+	var north := cue == "naval_escape"
+	var edge := Vector2(0, -128) if north else Vector2(112, 42)
+	var point: Vector2 = host.pos + edge
+	var limit: Vector2
+	if tilted:
+		limit = host.paper.project(point / 16. + Vector2(0, host.front.campaign.ferry.WATERLINE))
+	else:
+		limit = origin + (point + Vector2(0, 8)) * scale_factor
+	if north:
+		var duration := 40. if index == 2 else 64.
+		boat.position.y -= maxf(0., limit.y) * _last_tick / duration
+	else:
+		var right: float = host.get_viewport_rect().size.x + boat.scale.x * 8.
+		boat.position.x += maxf(0., right - limit.x) * offset.x / edge.x

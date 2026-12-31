@@ -51,9 +51,11 @@ static func records() -> String:
 	# 只在初次切换目录时迁移旧档和备份，避免删除的记录下次又出现。
 	if not DirAccess.dir_exists_absolute(folder) and DirAccess.make_dir_absolute(folder) == OK:
 		for slot in range(1, SLOT_COUNT + 1):
-			for suffix in [".sav", ".sav.bak"]:
+			for suffix in [".sav", ".sav.bak", ".sav.wu.a", ".sav.wu.b"]:
 				var name := "%02d%s" % [slot, suffix]
 				copy_missing("user://fc2/records/" + name, folder.path_join(name))
+		for name in ["collection.dat", "collection.dat.bak"]:
+			copy_missing("user://fc2/records/" + name, folder.path_join(name))
 	return folder
 
 

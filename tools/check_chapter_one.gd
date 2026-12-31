@@ -257,7 +257,7 @@ func battle(group: int):
 				f.current.pos = 1
 			key(KEY_Z)
 		if f.current.id == "battle_text":
-			check(group == 0 and f.fight.message.contains("杀出一条血路"), "Ji Ling last words")
+			check(group == 0 and f.fight.message.contains("杀出条血路"), "Ji Ling last words")
 			key(KEY_Z)
 		if f.current.id == "result":
 			break
@@ -399,8 +399,8 @@ func siege():
 	check(
 		(
 			ui.mode == ui.Mode.TALK
-			and ui.words.text == "和关羽走散了。"
-			and ui.pages.size() == 3
+			and ui.words.text == "战乱中\n桃园三兄弟失散\n刘备去投奔袁绍"
+			and ui.pages.size() == 1
 			and c.step == Step.SIEGE
 		),
 		"126 at frame 211"
@@ -632,7 +632,7 @@ func run():
 		"Guan Yu addresses his elder brother"
 	)
 	check(
-		ui.pages.size() == 3 and "先锋" in ui.pages[-1] and ui.pages[-1].ends_with("？"),
+		ui.pages.size() == 1 and ui.pages[0] == "关羽：兄长\n讨伐袁术……吾愿为\n先锋……当开先路",
 		"vanguard question stays beside yes/no"
 	)
 	await snap("02b-guan")
@@ -670,11 +670,14 @@ func run():
 	await snap("02b-choice")
 	key(KEY_X)
 	check(
-		ui.mode == ui.Mode.TALK and ui.words.text.begins_with(f.chinese.display("兄长")),
+		ui.mode == ui.Mode.TALK and ui.words.text == f.chinese.display("别那样说！"),
 		"Guan Yu renews his request after refusal"
 	)
 	pages()
-	yes()
+	key(KEY_Z)
+	check(ui.words.text == f.chinese.display("谢谢\n又加上一个"), "Guan Yu joins")
+	await snap("02b-joined")
+	pages()
 	check(f.s.order == party + [2] and app.bgm.current_track == 0x18, "Guan Yu")
 	if not escorted:
 		check(app.people.by_role(201) != null and app.people.by_role(240) != null, "escorts remain")
@@ -693,11 +696,23 @@ func run():
 	go(10, 19)
 	approach()
 	check(app.people.look(app, app.pos, app.facing[0]) == app.people.by_role(3), "Zhang Fei approaches")
+	check(ui.pages[0] == "张飞：让俺与兄长同\n去讨伐袁术吧", "Zhang Fei asks")
 	await snap("02c-zhang")
-	yes()
+	pages()
+	check(f.current.get("id", "") == "confirm", "Zhang Fei choice")
+	key(KEY_X)
+	check(ui.words.text == f.chinese.display("别那样说"), "Zhang Fei renews his request")
+	pages()
+	key(KEY_Z)
+	check(ui.pages[0] == "不然……我要憋死了", "Zhang Fei replies")
+	await snap("02c-reply")
+	key(KEY_Z)
+	check(ui.words.text == f.chinese.display("于是\n张飞也加入队列"), "Zhang Fei joins")
+	await snap("02c-joined")
+	pages()
 	check(f.s.order == party + [3] and app.bgm.current_track == 0x18, "Zhang Fei")
 	talk(22, 12)
-	check(ui.pages.size() == 5, "Dong Cheng")
+	check(ui.pages.size() == 3 and ui.pages[2] == "董承：请多加小心", "Dong Cheng")
 	pages()
 	for id in f.s.order:
 		army.equip_set(id, true)

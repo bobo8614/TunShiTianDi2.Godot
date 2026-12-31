@@ -1,5 +1,6 @@
 #ifndef OPEN_PASS
 #include "prop_cover.gdshaderinc"
+#include "cave_cover.gdshaderinc"
 #endif
 #include "res://game/rendering/torch_light.gdshaderinc"
 
@@ -93,7 +94,9 @@ void fragment(){
 	}
 	// 通过 alpha 遮挡。兼容渲染器在这处分支使用 discard 会误裁墙顶上方的像素。
 #ifndef OPEN_PASS
-	if(cover_kind>=0){
+	if(kind==5 && cave){
+		if(cave_hides((FRAGCOORD.xy-pivot)/zoom,foot))s.a=0.;
+	}else if(cover_kind>=0){
 		vec2 ray=(FRAGCOORD.xy-pivot)/zoom;
 		if(terrain_blocks(ray,foreshorten+falloff*ray.y,foot.y))s.a=0.;
 	}

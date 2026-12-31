@@ -71,12 +71,12 @@ func run():
 	f.current.pos = f.current.rows.find("设置")
 	key(KEY_Z)
 	check(
-		f.current.id == "config" and f.current.rows == ["常用设置", "画面设置", "游戏辅助", "按键映射", "返回标题界面"],
+		f.current.id == "config" and f.current.rows == ["常用设置", "画面设置", "游戏辅助", "按键映射", "游戏难度", "返回标题界面"],
 		"field settings"
 	)
 	check(f.CONFIG_HELP.size() == f.current.rows.size(), "one hint per group")
 	key(KEY_UP)
-	check(f.current.pos == 4, "wrap from first to last")
+	check(f.current.pos == 5, "wrap from first to last")
 	key(KEY_DOWN)
 	check(f.current.pos == 0, "wrap from last to first")
 	await shot("settings")
