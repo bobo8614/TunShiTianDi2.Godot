@@ -1394,6 +1394,9 @@ func start_step(d: Vector2):
 		link = []
 	if not other_map and link.is_empty() and flag == 8:
 		link = doors.get(key - Vector2i.RIGHT, [])
+	# $88DE 复访荥阳时装入 $4F 废墟。原 $1B 的三扇房门不能再穿过断墙。
+	if maps[index].code == "1B" and story_mask != 0:
+		link = []
 	# 大地图的普通陆地不能触发双向传送。旧门表在柴桑渡南侧的路和草地上仍有两个营地入口。
 	if not link.is_empty() and index < 2 and int(link[5]) == 1 and flag >= 0 and flag < 8:
 		link = []

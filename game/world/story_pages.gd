@@ -52,8 +52,7 @@ static func _enabled(chapter: int, step: int, flags: Dictionary, page: int) -> b
 			# $88DE 再次从大地图入关才换分屏。交信后存读档或出入馆驿仍要保留门格。
 			return (
 				(flags.get("hu_letter_used", false) and (chapter > 2 or step >= Two.Step.QIN_QI))
-				or flags.get("hu_warned", false)
-				or flags.get("done_12", false)
+				or Two.inn_burned(flags)
 			)
 		18, 19, 20, 21:
 			return flags.get("pass_burned", false)

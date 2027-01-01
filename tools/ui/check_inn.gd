@@ -22,6 +22,11 @@ const CAPTURE := {
 
 # 先锋卡通版报价比旧文案短六字，早安短一字，逐字时间仍为两帧。
 const EXPECT := {-153: 1, -151: 2, -149: 3}
+# 日版馆驿实测的调色板。193 和 401 帧正在刷新字窗，保持上一组颜色。
+const FIRE_PHASES := {
+	138: 0, 144: 0, 145: 1, 160: 1, 161: 2, 176: 2, 177: 0, 193: 0, 209: 1,
+	385: 1, 401: 1, 417: 2, 433: 0, 449: 1, 465: 2, 481: 0,
+}
 var checks := 0
 var failures := 0
 var shots := false
@@ -45,6 +50,33 @@ func check(value: bool, label: String):
 	failures += 1
 	if failures < 15:
 		printerr("FAIL ", label)
+
+
+func check_fire_strip(sprite: Sprite2D, source: Image):
+	# $E5D0 的整条火焰在三次换色中保持同一轮廓，不能把原图纵切成三段。
+	check(sprite.get_rect().size == Vector2(256, 24), "full fire strip for each palette")
+	var atlas := sprite.texture.get_image()
+	var complete := atlas != null and atlas.get_size() == Vector2i(256, 72)
+	check(complete, "three full fire palettes")
+	if not complete:
+		return
+	var red := Color("c9230b")
+	var orange := Color("ff6714")
+	var yellow := Color("ffdf66")
+	var colors := {
+		Color.RED: [red, orange, yellow],
+		Color.GREEN: [orange, yellow, red],
+		Color.BLUE: [yellow, red, orange],
+	}
+	for y in 24:
+		for x in 256:
+			var mask := source.get_pixel(x, y)
+			for phase in 3:
+				var pixel := atlas.get_pixel(x, y + 24 * phase)
+				var expected: Color = colors[mask][phase] if mask.a else Color(0, 0, 0, 0)
+				if pixel != expected:
+					check(false, "fire palette at " + str([x, y, phase, pixel, expected]))
+					return
 
 
 func key(code: Key):
@@ -106,6 +138,7 @@ func session(row: Array):
 	var ordinary: Rect2 = ui.box.text_rect()
 	var trace := {"audio": [], "ask": 0, "morning": 0, "ambush": 0, "gold": 0, "fade": [], "ink": []}
 	var fx = app.sfx
+	var battle_sfx := []
 	var voice: int = fx._turn
 	var track: int = app.bgm.current_track
 	var shade := 0.
@@ -130,8 +163,12 @@ func session(row: Array):
 		while voice != fx._turn:
 			var bank = fx.enhanced if fx.stereo else fx.original
 			var n: int = bank.find(fx.players[voice].stream) + fx.FIRST
-			check(n in [0x29, 0x2c], "unexpected SFX " + str([t, n, label]))
-			trace.audio.append([t, n])
+			if fire and field.combat:
+				# 截图会触发战场首帧绘制。单独核对火声和鼓声，避免混入馆驿的指令记录。
+				battle_sfx.append(n)
+			else:
+				check(n in [0x29, 0x2c], "unexpected SFX " + str([t, n, label]))
+				trace.audio.append([t, n])
 			voice = (voice + 1) % fx.VOICES
 		if track != app.bgm.current_track:
 			track = app.bgm.current_track
@@ -167,6 +204,10 @@ func session(row: Array):
 		if opacity != shade:
 			shade = opacity
 			trace.fade.append(t)
+		if fire and t == 138:
+			check_fire_strip(inn._fire, preload("res://assets/battle/burning.png").get_image())
+		if fire and FIRE_PHASES.has(t):
+			check(inn._fire.frame == FIRE_PHASES[t], "fire palette timing " + str(t))
 		if fire and t == 340:
 			check(inn.ready and ui.words.text == inn.FIRE_TEXT[0], "fire first page")
 		if fire and t == 445:
@@ -215,6 +256,7 @@ func session(row: Array):
 	data[label] = trace
 	check(EXPECT.get(trace.ask) == str(price).length(), "prompt " + str([label, trace.ask]))
 	if fire:
+		check(battle_sfx == ([fx.FIRE, fx.DRUM] if shots else []), "battle ignition " + str(battle_sfx))
 		check(
 			(
 				trace.ambush == 98

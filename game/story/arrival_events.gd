@@ -42,12 +42,12 @@ static func hebei_tile(story, previous: String, travel: bool) -> bool:
 		story.spread_party(Vector2.UP)
 		story.run(Two.invitation())
 		return true
-	if (
-		story.step == Two.Step.XINGYANG
-		and story.code == "1B"
-		and not flags.get("hu_invited", false)
-		and not Two.won(flags, 12)
-	):
+	if story.step == Two.Step.XINGYANG and story.code == "1B":
+		if Two.inn_burned(flags):
+			story.set_stage(Two.Step.QIN_QI)
+			return false
+		if flags.get("hu_invited", false):
+			return false
 		if roster.carries(0x70):
 			flags.hu_letter = true
 		if tile == Vector2i(5, 22):

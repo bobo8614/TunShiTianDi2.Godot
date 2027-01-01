@@ -80,9 +80,11 @@ func flow():
 	f.s.flags.erase("hu_invited")
 	c.set_stage(Step.XINGYANG)
 	warp("1B", 5, 22)
-	record(8)
-	visit(5, 21)
-	check(c.step == Step.QIN_QI and not ui.busy(), "old victory without replay")
+	check(not app.people.by_role(270) and not ui.busy(), "no escort at the ruined gate")
+	check(f.records.write(8) and f.records.restore(8), "restore old victory")
+	check(c.step == Step.QIN_QI and not app.people.by_role(270) and not ui.busy(), "old victory without replay")
+	walk(Vector2i.DOWN)
+	check(c.code == "00" and cell() == Vector2i(279, 108), "old victory exits on the open pass")
 	check_speakers()
 
 

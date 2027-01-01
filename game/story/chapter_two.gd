@@ -86,6 +86,11 @@ static func won(flags: Dictionary, group: int) -> bool:
 	)
 
 
+# $8F39 放火时就会撤掉胡班（$64CE）。旧档也可能只记了第 12 战胜利。
+static func inn_burned(flags: Dictionary) -> bool:
+	return flags.get("hu_warned", false) or won(flags, 12)
+
+
 # $ABFD 同时放开阳城山与古城。关定 $AC80 才要求张飞、赵云、周仓三人齐备。
 static func gucheng_open(step: int) -> bool:
 	return step in [Step.BANDITS, Step.GUCHENG]
@@ -139,6 +144,7 @@ static func visible(
 				return (
 					view == "guan"
 					and step == Step.XINGYANG
+					and not inn_burned(flags)
 					and (rom == 0x6938d) == flags.get("hu_invited", false)
 				)
 		"06":
@@ -269,9 +275,7 @@ static func speak(step: int, view: String, code: String, id: int, party, rom := 
 			if id == 281 and step > Step.LUO_PASS:
 				return [["say", "14f"], ["ask", "在此借宿？", [["lodge"]], "14f"]]
 		"1B":
-			if id == 270 and step == Step.XINGYANG:
-				if won(flags, 12):
-					return [["say", "155"], ["stage", Step.QIN_QI]]
+			if id == 270 and step == Step.XINGYANG and not inn_burned(flags):
 				if flags.get("hu_letter_used", false):
 					return [["say", "155"]]
 				if not flags.get("hu_invited", false):

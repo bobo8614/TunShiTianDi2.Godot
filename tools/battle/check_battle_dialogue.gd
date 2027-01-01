@@ -273,7 +273,15 @@ func run():
 					key + " portrait"
 				)
 	check(c.battle_dialogue["156"].size() == 2, "two inn fire warnings")
-	check(count == 344, "all localized battle pages")
+	var valley: Array = c.battle_dialogue["720"]
+	check(
+		valley.size() == 5
+		and valley[1][2].contains("放箭")
+		and valley[2][2].contains("万箭齐发")
+		and valley[3][2].contains("一片火海"),
+		"Hulu Valley opening cues"
+	)
+	check(count == 346, "all localized battle pages")
 	for pair in [
 		["149", [157, 2, 157]],
 		["15a", [160, 2, 2, 160]],

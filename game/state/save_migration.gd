@@ -79,6 +79,7 @@ static func restore_story(army, story, record: Dictionary, stage: int) -> bool:
 		army.grant_red_hare()
 	if army.state.chapter == 2:
 		_restore_passes(army.state, story, stage, record.at[0])
+	_restore_xingyang_door(story, record)
 	# 旧版只凭 bow_found 也能交弓。若只留下开箱记录，允许回西洞重取，
 	# 绝不把同名武器转成信物，也不在招募完成后补发。
 	if (
@@ -170,7 +171,9 @@ static func _restore_passes(state: Dictionary, story, stage: int, code: String) 
 	# 寺内的旧档不会重新触发邀请入室的事件。
 	if stage == story.Two.Step.LUO_PASS and code in ["1A", "S41-18"]:
 		flags.temple_invited = true
-	# 馆驿起火和交信各自存档。读档不根据战果交信或改变出关进度。
+	# 旧档可能已是废墟却仍在等胡班开门。只校正进度，不补记战果、不替玩家交信。
+	if stage == story.Two.Step.XINGYANG and story.view == "guan" and story.Two.inn_burned(flags):
+		flags.chapter_two = story.Two.Step.QIN_QI
 	if story.roster.carries(HU_LETTER):
 		flags.hu_letter = true
 	if story.Two.won(flags, 18) or stage == story.Two.Step.COMPLETE:
@@ -181,6 +184,26 @@ static func _restore_passes(state: Dictionary, story, stage: int, code: String) 
 		flags.chapter_two = story.Two.Step.GUCHENG
 	if code != "10":
 		flags.erase("ji_gate_open")
+
+
+# 旧版仍能从废墟进屋。在记录副本上退回原门前一格，保留关口到大地图的回程。
+static func _restore_xingyang_door(story, record: Dictionary) -> void:
+	var inside: bool = (
+		record.at[0] in ["1F", "14", "S45-12"]
+		and not record.trail.is_empty()
+		and record.trail.back()[0] == "1B"
+	)
+	if record.at[0] != "1B" and not inside:
+		return
+	if not story.host.story_pages.mask(story, "1B"):
+		return
+	if inside:
+		record.at = record.trail.pop_back()
+	var cell := Vector2i(record.at[1], record.at[2]) / TILE_SIZE
+	if cell in [Vector2i(5, 4), Vector2i(9, 12), Vector2i(9, 17)]:
+		record.at[2] += TILE_SIZE
+		record.at[3] = 0
+		record.at[4] = 1
 
 
 # 第四、五章旧档可能在地图洞的守将背后，只把实际被封住的队伍移回门外。

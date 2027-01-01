@@ -976,7 +976,7 @@ func before_travel() -> bool:
 		and code == "1B"
 		and host.returning
 		and not host.history.is_empty()
-		and field.s.flags.get("hu_letter_used", false)
+		and (field.s.flags.get("hu_letter_used", false) or Two.inn_burned(field.s.flags))
 	):
 		set_stage(Two.Step.QIN_QI)
 	# $89CE 原卡在换图前检查 $13、$10 与新野门前的世界格。刘琦只来一次。
@@ -1387,10 +1387,12 @@ func return_after_defeat(group := -1):
 			f.erase("mengjin_crossed")
 		if not Two.won(f, 11):
 			f.erase("temple_invited")
-		if not Two.won(f, 12):
-			if not f.get("hu_letter_used", false):
-				f.erase("hu_invited")
-			f.erase("hu_warned")
+		# $8F39 起火时已撤掉胡班，战败复归不恢复馆驿，也不记第 12 战胜利。
+		if group == 12 and step == Two.Step.XINGYANG:
+			f.hu_warned = true
+			set_stage(Two.Step.QIN_QI)
+		elif not Two.inn_burned(f) and not f.get("hu_letter_used", false):
+			f.erase("hu_invited")
 	if chapter == 1 and point == 2:
 		init_chapter_two()
 	if chapter == 2 and point == 5:
@@ -1435,7 +1437,7 @@ func inn_ambush() -> bool:
 		and chapter == 2
 		and step == Two.Step.XINGYANG
 		and view == "guan"
-		and not Two.won(field.s.flags, 12)
+		and not Two.inn_burned(field.s.flags)
 	)
 
 

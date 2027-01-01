@@ -63,7 +63,7 @@ static func _hebei(step: int, flags: Dictionary, members: Dictionary, roster) ->
 		return "冀州 · 出南门" if flags.get("ji_gate_open", false) else "冀州 · 与南门守卫交谈"
 	if step == Two.Step.XINGYANG:
 		if Two.won(flags, 12):
-			return "荥阳 · 请胡班放行"
+			return Two.GOALS[Two.Step.QIN_QI]
 		if flags.get("hu_warned", false):
 			return "荥阳关外 · 迎战王植"
 		if flags.get("hu_letter_used", false):

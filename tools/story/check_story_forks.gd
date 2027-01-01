@@ -265,7 +265,7 @@ func fire_inn(has_letter: bool):
 			trace("fire", ui.words.text, true)
 			fire.append(ui.words.text)
 			key()
-	check(fire == f.inn.FIRE_TEXT, "burning inn " + str(fire))
+	check(fire == f.inn.FIRE_TEXT.map(f.chinese.display), "burning inn " + str(fire))
 	check(
 		f.s.gold == cash - price and army.member(2).hp == guan and f.s.spent == spent,
 		"exactly one payment, fire before healing"
@@ -276,7 +276,7 @@ func fire_inn(has_letter: bool):
 		return
 	if defeat == 12:
 		defeat = -2
-		check(not c.Two.won(f.s.flags, 12) and c.step == c.Two.Step.XINGYANG, "fire can be retried")
+		check(not c.Two.won(f.s.flags, 12) and c.step == c.Two.Step.QIN_QI, "one fire, no false victory")
 		return
 	check(c.Two.won(f.s.flags, 12) and c.roster.carries(0x70) == has_letter, "ambush resolved")
 	reload_game()
@@ -287,7 +287,7 @@ func fire_inn(has_letter: bool):
 	through_qin()
 
 
-func retry_inn(handed: bool):
+func pass_after_fire_loss(handed: bool):
 	# 主将的第一项是直接攻击，手动卸下装备等待火攻，复活后重新装备。
 	army.equip_set(2, false)
 	defeat = 12
@@ -312,8 +312,12 @@ func retry_inn(handed: bool):
 	go(279, 108)
 	pages()
 	check_field()
-	check(cell() == (Vector2i(5, 22) if handed else Vector2i(5, 5)), "only repeat escort if not released")
-	fire_inn(false)
+	check(c.code == "1B" and cell() == Vector2i(5, 22) and app.story_mask != 0, "burned pass after defeat")
+	go(5, 5)
+	reload_game()
+	check(not app.people.by_role(270) and not c.battle_allowed(12), "no escort or second fire")
+	through_qin()
+	check(not c.Two.won(f.s.flags, 12) and c.Two.won(f.s.flags, 13), "Qin Qi after losing to Wang Zhi")
 
 
 func hu():
@@ -340,8 +344,8 @@ func hu():
 			reload_game()
 			if visit == 0:
 				savepoint(4)
-				retry_inn(false)
-				mark("未持家书战败 → 胡华家读档 → 重过荥阳火攻 → 渡河北")
+				pass_after_fire_loss(false)
+				mark("未持家书战败 → 胡华家读档 → 过荥阳废墟 → 渡河北")
 				resume_point(4)
 			fire_inn(false)
 			mark(["直接过关不拜访胡华", "只借宿不领取家书"][visit] + " → 馆驿火攻 → 战王植 → 渡河北")
@@ -363,8 +367,8 @@ func hu():
 			fire_inn(false)
 			mark("交信后存读 → 馆驿火攻 → 战王植 → 渡河北")
 			resume_point(5)
-			retry_inn(true)
-			mark("交信后战败 → 胡华家读档 → 不再交信重战王植 → 渡河北")
+			pass_after_fire_loss(true)
+			mark("交信后战败 → 胡华家读档 → 过荥阳废墟 → 渡河北")
 			resume_point(3)
 			fire_inn(true)
 			mark("持信拒交 → 馆驿火攻 → 战王植 → 渡河北")

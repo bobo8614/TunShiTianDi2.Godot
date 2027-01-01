@@ -64,9 +64,48 @@ func pass_reentry():
 		c.step == Step.QIN_QI and app.story_mask != 0 and not app.people.by_role(270),
 		"no rollback on revisit"
 	)
+	ruins()
 	go(5, 23)
 	record(9)
 	check(c.step == Step.QIN_QI and not c.battle_allowed(12), "outside pass stays cleared")
+
+
+func ruins():
+	check(c.code == "1B" and app.story_mask != 0 and not ui.busy(), "ruined pass")
+	check(not app.people.by_role(270) and not app.people.by_role(159), "no Hu Ban or Wang Zhi on the map")
+	for door in [Vector2i(9, 17), Vector2i(9, 12), Vector2i(5, 4)]:
+		go(door.x, door.y + 1)
+		walk(Vector2i.UP)
+		check(c.code == "1B" and cell() == door + Vector2i.DOWN, "closed door " + str(door))
+	check(c.step == Step.QIN_QI and not c.battle_allowed(12) and c.battle_allowed(13), "only Qin Qi ahead")
+
+
+func old_inn_saves():
+	for door in [Vector2i(5, 4), Vector2i(9, 12), Vector2i(9, 17)]:
+		arrive_hu(true)
+		go(door.x, door.y)
+		check(c.code in ["1F", "14", "S45-12"], "intact doorway " + str(door))
+		# 旧版能从废墟穿墙进屋。模拟已经放火、但章节尚在荥阳的记录。
+		f.s.flags.hu_warned = true
+		check(f.records.write(8) and f.records.restore(8), "restore room in ruined pass")
+		check(c.code == "1B" and cell() == door + Vector2i.DOWN and app.valid(app.pos), "safe doorstep")
+		check(app.history.size() == 1 and not app.people.by_role(270), "one return to the world")
+		check(c.roster.carries(0x70) and not Two.won(f.s.flags, 12), "no false victory or letter use")
+		record(9)
+		go(5, 23)
+		check(c.code == "00" and cell() == Vector2i(279, 108) and c.step == Step.QIN_QI, "exit restored pass")
+		if failures:
+			return
+	for won in [false, true]:
+		arrive_hu(false)
+		f.s.flags.hu_warned = not won
+		f.s.flags.done_12 = won
+		check(f.records.write(8) and f.records.restore(8), "restore beside the ruined inn")
+		check(cell() == Vector2i(5, 5) and Two.won(f.s.flags, 12) == won, "preserve position and result")
+		check(c.goal().contains("孟津"), "no request to find Hu Ban in ruins")
+		ruins()
+		if failures:
+			return
 
 
 func doorway():
@@ -143,12 +182,16 @@ func stay(letter: bool, handed: bool, skip_talk := false):
 		"charged once, no healing"
 	)
 	check(c.code == "00" and cell() == Vector2i(279, 108) and app.history.is_empty(), "outside pass")
+	check(c.goal().contains("王植"), "ambush in progress")
 	battle(12, true)
 	check(c.step == Step.QIN_QI and Two.won(f.s.flags, 12), "won before moving on")
 	record(9)
 	check(c.roster.carries(0x70) == (letter and not handed), "unused letter stays in inventory")
 	check(f.s.flags.get("hu_letter_used", false) == handed, "fire never hands over a letter")
 	check(not c.battle_allowed(12) and c.battle_allowed(13), "no repeat battle")
+	walk(Vector2i.DOWN)
+	walk(Vector2i.UP)
+	ruins()
 	print("XINGYANG carried=", letter, " delivered=", handed, " skip_talk=", skip_talk, " -> 12 -> 13")
 
 
@@ -188,6 +231,9 @@ func banquet_troops(initial: int, cups: int):
 
 
 func flow():
+	old_inn_saves()
+	if failures:
+		return
 	pass_reentry()
 	if failures:
 		return

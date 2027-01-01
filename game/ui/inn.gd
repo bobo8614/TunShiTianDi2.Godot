@@ -219,11 +219,27 @@ func _night():
 		_show_box()
 
 
+# $E5D0 的火场只有一张 256×24 原图。RGB 分别标记 $06、$16、$27，
+# 按 $E489 轮换色号，和战场的 fire_color 一样只换色，保留每个像素的位置。
+static func _fire_atlas(strip: Image) -> ImageTexture:
+	const PALETTE := [Color("c9230b"), Color("ff6714"), Color("ffdf66")]
+	var size := strip.get_size()
+	var atlas := Image.create_empty(size.x, size.y * PALETTE.size(), false, Image.FORMAT_RGBA8)
+	for y in size.y:
+		for x in size.x:
+			var mask := strip.get_pixel(x, y)
+			if not mask.a:
+				continue
+			var index := 0 if mask.r else (1 if mask.g else 2)
+			for phase in PALETTE.size():
+				atlas.set_pixel(x, y + phase * size.y, PALETTE[(index + phase) % PALETTE.size()])
+	return ImageTexture.create_from_image(atlas)
+
+
 func _show_fire():
 	if not is_instance_valid(_fire):
-		# $E5D0 的 256×24 火场，三帧按 $E489 的调色板排列。
 		_fire = Sprite2D.new()
-		_fire.texture = preload("res://assets/battle/burning.png")
+		_fire.texture = _fire_atlas(preload("res://assets/battle/burning.png").get_image())
 		_fire.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		_fire.vframes = 3
 		# 火场保持原位，底部对白在前景覆盖火焰。
