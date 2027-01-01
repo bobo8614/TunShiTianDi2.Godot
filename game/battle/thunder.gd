@@ -56,12 +56,19 @@ func press(f, key: int):
 		lightning(f)
 
 
-func finish(f, success: bool):
+func clear(f):
 	phase = Phase.IDLE
+	frames = 0.
+	index = 0
+	countered = false
 	f.curtain.hide()
 	f.curtain.color = Color.BLACK
 	f.fight.story_page = false
 	f.fight.actor = {}
+
+
+func finish(f, success: bool):
+	clear(f)
 	f.fight.ended = "lure" if success else "thunder"
 	f.end_combat()
 

@@ -5,7 +5,7 @@ const HEADS := [102, 87, 123]
 const WORD := [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]
 
 
-func open_battle(first: bool, known: bool, test: String):
+func open_battle(first: bool, known: bool, test: String, legacy := false):
 	north(
 		Step.WEI,
 		27,
@@ -30,6 +30,13 @@ func open_battle(first: bool, known: bool, test: String):
 		army.member(102).hp = army.maximum(102) - 30
 	f.update_walk()
 	warp("00", 209, 77)
+	if legacy:
+		# 旧版提前判胜写入了战号，剧情却还停在五丈原。
+		f.s.flags["done_115" if first else "done_116"] = true
+		record(8)
+		check(not f.s.flags.get("done_116", false), "reopen counter")
+		check(f.s.flags.get("done_115", false) == (not first), "keep only completed first scene")
+		check(f.s.flags.get("spell_done", false) == known, "preserve chant progress")
 	walk(Vector2i.DOWN)
 	check(ui.mode == ui.Mode.ENCOUNTER and ui.wipe.group == (115 if first else 116), "matched fixed group")
 	if failures:
@@ -121,6 +128,38 @@ func hold(group: int, counter: bool, test: String):
 	battle(117)
 
 
+# 直接结束战斗可能跳过闪白的最后一帧。不得把遮罩和口诀按键带出本场。
+func interrupt(first: bool, counter: bool):
+	open_battle(first, not first, "interrupt")
+	if failures:
+		return
+	var scene = f.thunder
+	for tick in 900:
+		if scene.phase == scene.Phase.CHANT:
+			if counter:
+				for k in WORD:
+					key(k)
+			else:
+				break
+		if scene.phase == scene.Phase.LIGHTNING and scene.frames >= 31:
+			break
+		if scene.phase == scene.Phase.IDLE:
+			key(KEY_Z)
+		f.advance(1. / 60.)
+	check(scene.countered == counter, "counter before interruption")
+	check(scene.phase == scene.Phase.CHANT or f.curtain.visible, "interrupt during input or flash")
+	f.fight.ended = "win"
+	f.end_combat()
+	check(scene.phase == scene.Phase.IDLE and not f.curtain.visible, "clear input and flash")
+	pages()
+	if counter:
+		check(ui.mode == ui.Mode.ENCOUNTER and ui.wipe.group == 117, "keep completed counter")
+		battle(117)
+	else:
+		check(c.code == "6F" and f.s.flags.get("wei_done", false), "keep Huang and retry")
+		check(not f.s.flags.get("done_116", false), "do not close gate")
+
+
 func flow():
 	for test in ["first", "early", "timeout", "wrong", "alone", "dead", "success"]:
 		open_battle(test == "first", test not in ["first", "early"], test)
@@ -129,7 +168,36 @@ func flow():
 		hold(115 if test == "first" else 116, test == "success", test)
 		if failures:
 			return
-	print("WUZHANG JAPAN seven branches verified")
+	# 旧档重新进场后再提前判胜，必须仍能求教、输错重试、正确破咒和追击。
+	for test in ["first", "early", "wrong", "success"]:
+		var first: bool = test == "first"
+		open_battle(first, test not in ["first", "early"], test, true)
+		if failures:
+			return
+		var before := [f.s.xp, f.s.gold, f.fight.message]
+		for enemy in f.fight.sides[1]:
+			f.fight.set_hp(enemy, 0)
+		f.fight._check_defeat()
+		check(f.fight.ended == "win", "force victory in opening")
+		f.settle()
+		check(f.combat and f.current.id == "battle_text", "stay in lightning scene")
+		check([f.s.xp, f.s.gold, f.fight.message] == before, "no reward or skipped text")
+		if failures:
+			return
+		hold(115 if first else 116, test == "success", test)
+		if failures:
+			return
+		record(9)
+		if test == "success":
+			check(c.step == Step.LAST and f.s.flags.get("done_117", false), "real victory survives reload")
+		else:
+			check(f.s.flags.get("wei_done", false) and f.s.flags.get("done_115", false), "can meet Huang")
+			check(not f.s.flags.get("done_116", false), "can retry lightning")
+	for test in ["first", "chant", "counter"]:
+		interrupt(test == "first", test == "counter")
+		if failures:
+			return
+	print("WUZHANG seven story branches, four early victories and three interruptions verified")
 
 
 func defeat_flow():

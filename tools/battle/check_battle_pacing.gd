@@ -197,18 +197,6 @@ func inspect_action(label: String, voice: int):
 	other_speeds(label)
 
 
-# 我方不能重复布同一阵。先验证这道保护，再把同一份原卡指令交给敌军，
-# 按原来的人数与随机输入逐帧检查静寂阵现身、再布阵或人数不足的演出。
-func check_recast(v: Dictionary) -> void:
-	var before: Dictionary = battle.buffs[0].duplicate(true)
-	var voice: int = sfx._turn
-	check(ui.play_action(), v.name + " player command handled")
-	check(battle.buffs[0] == before and ui.army.state.spent == v.spent, v.name + " no renewal or cost")
-	check(battle.inputs == v.rng and battle.errors.is_empty(), v.name + " no player rolls")
-	check(battle.playback.ticks == 0 and voice == sfx._turn, v.name + " no duplicate clip")
-	Probe.prepare_command(Probe.mirror_formation(v), battle, ui.army)
-
-
 func run():
 	var host = load("res://game/main.tscn").instantiate()
 	host.get_node("Music").settings_path = ""
@@ -231,10 +219,7 @@ func run():
 		JSON.parse_string(FileAccess.get_file_as_string("res://tools/fixtures/combat-scenes.json"))
 	)
 	for v in data.cases:
-		Probe.prepare_command(v, battle, ui.army)
-		var recast: bool = v.kind == "form" and v.caster < 5 and Army.same_formation(v.spell, v.forms[0])
-		if recast:
-			check_recast(v)
+		var played := Probe.prepare_playback(v, ui, check)
 		for i in 7:
 			if i and battle.queue.is_empty():
 				break
@@ -244,10 +229,10 @@ func run():
 				break
 			inspect_action(v.name, voice)
 		check(battle.inputs.is_empty() and battle.errors.is_empty(), v.name + " random inputs")
-		if recast:
+		if Probe.player_recast(v):
 			check(battle.buffs[1].form == v.expected_forms[0] and battle.playback.ticks > 0, v.name + " enemy recast")
-		var actors: Array = battle.sides[1] + battle.sides[0] if recast else battle.sides[0] + battle.sides[1]
-		check(actors.map(func(u): return u.hp) == v.expected_hp, v.name + " hp")
+		var actors: Array = battle.sides[0] + battle.sides[1]
+		check(actors.map(func(u): return u.hp) == played.expected_hp, v.name + " hp")
 	check(swings > 0 and clips > 0 and sounds > 0 and reports > 0, "missing battle samples")
 	print(
 		"BATTLE PACING cases=",

@@ -7,6 +7,15 @@ var cases := 0
 var frames := 0
 
 
+# 只在测试里锁住客将兵力。演出仍须在有限次数内交回操作权。
+class LockedGuest extends "res://game/battle/battle.gd":
+	func set_hp(fighter: Dictionary, hp: int, damage := false):
+		if fighter.side == 0 and fighter.id in [32, 33] and hp < fighter.hp:
+			changes[fighter.slot] = 0
+			return
+		super.set_hp(fighter, hp, damage)
+
+
 func snap(label: String):
 	if not shots:
 		return
@@ -127,17 +136,29 @@ func challenge(id: int, variant: String):
 	if variant == "order":
 		f.s.order = [id, 7, 1]
 		f.s.advisor = id
-	if variant in ["down", "legacy_down"]:
+	if variant in ["down", "legacy_down", "legacy_revived"]:
 		army.set_troops(id, 0)
 	f.update_walk()
 	var b = f.fight
 	var before := [f.s.gold, f.s.xp]
 	var items := holdings()
-	if variant in ["legacy", "legacy_down"]:
+	if variant.begins_with("legacy"):
 		f.s.flags.done_8 = true
-		record(11)
+		if variant == "legacy_revived":
+			f.s.flags.baima_guest_down_at_win = true
+			check("阵亡" in army.use_item(id, army.bag_index(id, 98), id, true), "no self revival")
+			check(not army.standing(id) and holdings() == items, "failed use kept pill")
+			army.transfer(army.bag(id), army.bag_index(id, 98), army.bag(7))
+			army.use_item(7, army.bag_index(7, 98), id, true)
+			check(army.standing(id) and army.member(id).hp == 400, "revived before saving")
+			items = holdings()
 		if variant == "legacy":
+			record(11)
 			walk(Vector2i.DOWN)
+		else:
+			check(f.records.write(11) and f.records.restore(11), "load stranded victory")
+			check_retreat(id, variant, items, before)
+			return
 	else:
 		enter()
 		if failures:
@@ -154,40 +175,19 @@ func challenge(id: int, variant: String):
 		return
 	var label := str(id) + "-"
 	var spells := []
-	if variant in ["down", "legacy_down"]:
-		check(not f.combat and c.code == "00" and cell() == Vector2i(304, 113), "post-win field")
-		check(f.s.order == [1, 7, id] and not army.standing(id), "no automatic removal or revival")
-		check(
-			f.s.flags.get("done_8", false) and f.s.flags.get("baima_guest_down_at_win", false), "remember win"
-		)
-		check("已击退" in c.goal(), "no misleading revival objective")
-		record(11)
-		walk(Vector2i.DOWN)
-		check(not ui.busy() and cell() == Vector2i(304, 114), "can pass when guest already down")
-		walk(Vector2i.DOWN)
-		walk(Vector2i.UP)
-		walk(Vector2i.UP)
-		check(cell() == Vector2i(304, 113) and items == holdings(), "backtrack without replay")
-		var donor := 7 if army.standing(7) else 1
-		check("阵亡" in army.use_item(id, army.bag_index(id, 98), id, true), "no self revival")
-		check(not army.standing(id) and holdings() == items, "failed use kept pill")
-		army.transfer(army.bag(id), army.bag_index(id, 98), army.bag(donor))
-		army.use_item(donor, army.bag_index(donor, 98), id, true)
-		f.update_walk()
-		check(army.standing(id) and army.member(id).hp == 400, "manual revival")
-		items = holdings()
-		record(11)
-		walk(Vector2i.DOWN)
-		check(not ui.busy() and cell() == Vector2i(304, 114), "cleared even after revival")
-		check(items == holdings() and before == [f.s.gold, f.s.xp], "no second reward")
-		check(not f.s.flags.get("yan_fallen" if id == 32 else "wen_fallen", false), "no scripted death")
-		print("CLEARED ", id, " ", variant, " ", f.s.order, " ", cell())
-		cases += 1
+	if variant == "down":
+		check_retreat(id, variant, items, before)
 		return
 	var allies := [army.member(1).hp, army.member(7).hp]
 	check(f.combat and f.current.id == "battle_text" and b.sides[1][0].id == LIN, "second battle")
 	check(b.sides[1].size() == 1 and b.actor.title == "神秘人", "visitor portrait")
 	check(b.sides[1][0].battle_label == "神秘人", "visitor name")
+	if variant == "skip":
+		b.set_hp(b.sides[1][0], 0)
+		b._check_defeat()
+		f.settle()
+		check_retreat(id, variant, items, before)
+		return
 	if capture:
 		await snap(label + "0-arrival")
 	key(KEY_Z)
@@ -195,7 +195,9 @@ func challenge(id: int, variant: String):
 		if f.current.id != "play":
 			break
 		check(b.actor.id == LIN and b.victim.id == id, "target")
-		check(b.changes.keys() == [b.victim.slot] and b.changes[b.victim.slot] < 0, "single spell")
+		check(b.changes.keys() == [b.victim.slot], "single target")
+		if variant != "lock":
+			check(b.changes[b.victim.slot] < 0, "spell reduces troops")
 		check(b.cue == [49, 48, 50][i % 3], "cue")
 		check(b.effect_id() in [[8, 9], [1, 2], [6]][i % 3], "water fire stone")
 		spells.append(b.tactic)
@@ -207,7 +209,11 @@ func challenge(id: int, variant: String):
 			key(KEY_Z)
 			key(KEY_Z)
 		ui.advance(3.)
-	check(b.ended == "baima" and not army.standing(id), "death after spells")
+	if variant == "lock":
+		check(spells == [6, 1, 13, 10, 5, 15] and army.standing(id), "locked HP cannot loop")
+	else:
+		check(not army.standing(id), "normal spell damage")
+	check(b.ended == "baima", "story withdrawal")
 	check(f.current.id == "battle_text" and not "一刀" in b.message, "alternate farewell")
 	check(allies == [army.member(1).hp, army.member(7).hp], "no collateral damage")
 	if capture:
@@ -216,7 +222,13 @@ func challenge(id: int, variant: String):
 	key(KEY_X)
 	check(f.combat and f.current.id == "battle_text", "B keeps the farewell visible")
 	key(KEY_Z)
+	check_retreat(id, variant, items, before, spells)
+
+
+func check_retreat(id: int, variant: String, items: Dictionary, before: Array, spells := []):
 	check([f.s.gold, f.s.xp] == before, "no second reward or penalty")
+	check(not f.s.flags.has("baima_guest_down_at_win") and not f.s.flags.has("baima_south"), "clear temporary flags")
+	check(app.history.is_empty() and not ui.busy(), "no stale visit or battle")
 	check(f.s.order == [1, 7] or f.s.order == [7, 1], "retain Liu and Chen")
 	check(not f.s.members.has(str(id)) and not army.active().is_empty(), "guest removed once")
 	check(f.s.flags.get("yan_fallen" if id == 32 else "wen_fallen", false), "guest flag")
@@ -248,8 +260,14 @@ func run():
 		prefallen(id)
 		if failures:
 			break
-		for variant in ["full", "low", "legacy", "order", "only", "down", "legacy_down"]:
+		for variant in [
+			"full", "low", "legacy", "order", "only", "down", "legacy_down", "legacy_revived", "skip", "lock"
+		]:
+			var original = f.fight
+			if variant == "lock":
+				f.fight = LockedGuest.new()
 			await challenge(id, variant)
+			f.fight = original
 			if failures:
 				break
 		if failures:

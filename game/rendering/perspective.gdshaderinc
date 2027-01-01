@@ -25,6 +25,7 @@ uniform sampler2D grid : filter_nearest, repeat_disable;
 uniform bool finite_map=false;
 uniform sampler2D map_rim : filter_nearest, repeat_disable;
 uniform bool show_rim=false;
+uniform bool repeat_rim_edges=false;
 uniform float pixel_scale;
 uniform vec2 pixel_origin;
 uniform vec2 focus;
@@ -42,9 +43,15 @@ vec2 map_floor(vec2 r){
 ivec3 cell(vec2 p){
  ivec2 k=ivec2(floor(p/16.));
  ivec2 size=textureSize(grid,0);
- // 斜谷、山洞、蜀栈道底部都是连续崖壁。下方 FC 邻屏是另一段山道的
- // 天空和梯子，不能接在崖底。先沿用末两行，再处理两侧，角落也接同一崖面。
- if(show_rim && k.y>=size.y)k.y=size.y-2+((k.y-size.y)&1);
+ if(show_rim && repeat_rim_edges){
+  // 兵粮洞窟北面是 $18E1，南面是 $18CF。宽屏两侧只延续本侧的原卡外页。
+  if(k.x<0)k.x=k.x&15;
+  else if(k.x>=size.x)k.x=size.x-16+((k.x-size.x)&15);
+  if(k.y>=size.y)k.y=size.y+(k.y-size.y)%15;
+ }else if(show_rim && !finite_map && k.y>=size.y){
+  // 露天山道南侧邻屏属于另一段路。沿用末两行，避免在崖底画出天空和梯子。
+  k.y=size.y-2+((k.y-size.y)&1);
+ }
  if(any(lessThan(k,ivec2(0)))||any(greaterThanEqual(k,size))){
   if(!show_rim)return ivec3(-1,15,0);
   // 一屏 16×15 格。超宽画面延续最外两行/列的交错纹理，避免复制整屏入口。

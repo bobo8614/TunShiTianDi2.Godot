@@ -98,6 +98,23 @@ static func restore_story(army, story, record: Dictionary, stage: int) -> bool:
 	return restart_room
 
 
+# 旧版缺席取胜后，复活客将也无法再触发收兵。只补这次退场，沿用正常的行装交接。
+# 仅有首胜记录且客将健在的更早存档，仍可回白马坡接神秘人演出。
+static func resume_baima_retreat(story) -> bool:
+	if story.chapter != 2 or story.step != story.Two.Step.AUDIENCE or story.view != "liu":
+		return false
+	var state: Dictionary = story.field.s
+	if not story.Two.won(state.flags, 8):
+		return false
+	for id in [32, 33]:
+		if not state.members.has(str(id)):
+			continue
+		if state.flags.get("baima_guest_down_at_win", false) or not story.field.army.standing(id):
+			story.baima_retreat()
+			return true
+	return false
+
+
 # 旧版路昭退场后，行装仍封存在 240。只迁移存档中确有的物品，
 # 不从图鉴、武将表或开局数据补发已经还给队伍的行装。
 static func _restore_baima_gear(army, story, stage: int) -> void:

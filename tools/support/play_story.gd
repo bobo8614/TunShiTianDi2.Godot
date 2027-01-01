@@ -1012,7 +1012,7 @@ func shop(x: int, y: int, items: Array, arms := false):
 		var id := 0 if arms else int(req[1])
 		var count := int(req[2]) if req.size() > 2 else 1
 		# 额外的铠甲和盾牌按结余购买，保证固定的开荒装备和旅费。
-		if arms and k in [40, 41, 42, 47, 52, 53, 75]:
+		if arms and k in [39, 40, 41, 42, 47, 52, 53, 75]:
 			count = clampi((f.s.gold - 2000) / maxi(army.item(k).price, 1), 0, count)
 		var old: int = f.s.gold
 		for i in count:
@@ -2406,7 +2406,12 @@ func order_tactics(heal := true):
 		# 兵力不足时先牵制典韦、许褚，再集中兵力对付曹操和荀彧。
 		ambush_targets[b.fixed] = [175, 151, 195, 140, 135]
 	# 默认固定战中先解掉叛离、缚杀和敌人的免击，再压制施计者。只通过正常战斗菜单下令。
-	if not b.jp_orders and b.fixed in [81, 90, 100, 123, 124] and f.chosen.iq >= 160 and 34 in skills:
+	if (
+		b.fixed == 123 and not b.jp_orders and 30 in skills and 30 not in done
+		and b.buffs[0].form != 9 and ally.size() == 5 and mp >= army.spell(30).cost
+	):
+		art = 30
+	elif not b.jp_orders and b.fixed in [81, 90, 100, 123, 124] and f.chosen.iq >= 160 and 34 in skills:
 		if (
 			34 not in done
 			and mp >= army.spell(34).cost

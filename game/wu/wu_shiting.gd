@@ -73,13 +73,7 @@ func _move(slot: int):
 				walk.add_person(actor, steps)
 	else:
 		walk.passage(host, [[slot, Vector2i(47, 7), "R"]])
-	if walk.paths.is_empty():
-		walk.active = false
-		populate()
-	else:
-		wu.walking = true
-		ui.change(ui.Mode.APPROACH)
-	host.refresh()
+	wu.play_resident_walk(populate)
 
 
 func talk(id: int) -> bool:

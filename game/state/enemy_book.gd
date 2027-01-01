@@ -19,6 +19,8 @@ const SCRIPTED := [4, 8, 16, 29, 30, 31]
 # 按章依次列出可战胜的战役编组和野外巡逻队。编号不随存档的胜利顺序改变。
 const GROUPS := [[0, 5], [6, 18], [19, 23], [24, 31], [33, 55], [56, 123]]
 const STATS := ["max_hp", "strength", "iq", "speed", "ap", "ac"]
+static var _catalog_db: Dictionary
+static var _catalog: Dictionary
 
 
 static func recruitable(id: int, entry = null) -> bool:
@@ -94,13 +96,17 @@ static func collection(army, live = null, shared := false) -> Array:
 	var known := {}
 	for u in units(army):
 		known[army.who(u.id)] = u
-	var friends := allies(army)
+	# 同名时当前进度覆盖共享图鉴。先确定要展示的人，再计算装备、兵力与计策。
+	var current := allies(live) if live else []
+	var live_names := {}
+	for u in current:
+		live_names[army.who(u.id)] = true
+	var friends := allies(army, live_names)
 	if shared:
 		for u in friends:
 			u.status = "收录"
 			u.shared = true
-	if live:
-		friends.append_array(allies(live))
+	friends.append_array(current)
 	for u in friends:
 		var title: String = army.who(u.id)
 		if known.has(title):
@@ -110,12 +116,25 @@ static func collection(army, live = null, shared := false) -> Array:
 			elif prior.has("defeated"):
 				u.defeated = prior.defeated
 		known[title] = u
+	# 固定编号只依赖原始编组。解锁状态、战绩和书信追加项每次按当前存档填充。
+	var catalog := _titles(army)
+	var result := []
+	for title in catalog:
+		result.append(known.get(title, {}))
+	for id in Rift.LETTERS:
+		var title: String = army.who(id)
+		if known.has(title) and not catalog.has(title):
+			result.append(known[title])
+	return result
+
+
+static func _titles(army) -> Dictionary:
+	if is_same(_catalog_db, army.db):
+		return _catalog
 	var slots := {}
 	for i in GROUPS.size():
 		for id in ALLIES[i]:
-			var name: String = army.who(id)
-			if not slots.has(name):
-				slots[name] = known.get(name, {})
+			slots[army.who(id)] = true
 		var span: Array = GROUPS[i]
 		var teams := []
 		for group in range(span[0], span[1] + 1):
@@ -129,15 +148,11 @@ static func collection(army, live = null, shared := false) -> Array:
 				if not named(id) or army.db.soldiers[army.officer(id).enemy & 127] <= 0:
 					continue
 				var title: String = army.who(id)
-				if title.is_empty() or slots.has(title):
-					continue
-				slots[title] = known.get(title, {})
-	# 有敌将或原队条目的沿用原位。书信独有的同伴只在收录后追加。
-	for id in Rift.LETTERS:
-		var name: String = army.who(id)
-		if known.has(name) and not slots.has(name):
-			slots[name] = known[name]
-	return slots.values()
+				if not title.is_empty():
+					slots[title] = true
+	_catalog_db = army.db
+	_catalog = slots
+	return _catalog
 
 
 static func valid(book) -> bool:
@@ -180,23 +195,39 @@ static func archive(army, id: int):
 		s.ally_book[str(id)].surrendered = true
 
 
-static func allies(army) -> Array:
+static func waiting_members(state: Dictionary) -> Dictionary:
+	var waiting = state.flags.get("chapter_two_liu")
+	if waiting is Dictionary and waiting.get("members") is Dictionary:
+		return waiting.members
+	return {}
+
+
+# 图鉴显示和跨档收录沿用同一优先级。在队资料覆盖冀州暂留队伍，最后才用离队快照。
+static func ally_entries(state: Dictionary, waiting: Dictionary) -> Dictionary:
+	var entries: Dictionary = state.get("ally_book", {}).duplicate()
+	entries.merge(waiting, true)
+	entries.merge(state.members, true)
+	return entries
+
+
+static func allies(army, skip_names := {}) -> Array:
 	var s: Dictionary = army.state
-	var past: Dictionary = s.get("ally_book", {})
-	var waiting: Dictionary = s.flags.get("chapter_two_liu", {}).get("members", {})
-	# 同一武将再入队后以实时数据为准，关羽视角下仍可查阅暂留冀州的刘备。
-	var entries := past.merged(waiting, true).merged(s.members, true)
+	var waiting := waiting_members(s)
+	var entries := ally_entries(s, waiting)
 	var result := []
 	for key in entries:
 		var id := int(key)
 		if not recruitable(id, entries[key]):
+			continue
+		if not skip_names.is_empty() and skip_names.has(army.who(id)):
 			continue
 		var active: bool = s.members.has(key)
 		var entry: Dictionary = entries[key]
 		if entry.is_empty():
 			continue
 		var wear: Array = entry.get("wear", [])
-		var u: Dictionary = army.stats(id, wear)
+		var gear: Array = army.gear_slots(wear)
+		var u: Dictionary = army.stats_from_slots(id, gear)
 		if army.surrendered(id, entry):
 			u.surrendered = true
 		var level: int = entry.get("level", s.level)
@@ -212,7 +243,7 @@ static func allies(army) -> Array:
 			)
 		):
 			status = "阵亡"
-		var gear: Array = army.gear_slots(wear)
+		var school: int = army.study_school(id, entry, u.iq)
 		u.merge(
 			{
 				"id": id,
@@ -224,7 +255,7 @@ static func allies(army) -> Array:
 				"sp": 1 + u.iq * int(entry.get("tp", s.tp)) / 256,
 				"gear": gear,
 				"wear": wear,
-				"skills": army.skills(id, false, level)
+				"skills": army.skills_for_school(school, false, level)
 			}
 		)
 		result.append(u)

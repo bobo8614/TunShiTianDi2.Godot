@@ -1,8 +1,11 @@
 extends RefCounted
 ## 白马坡取胜后的加战。访客只参与本场演出，不写入武将表、图鉴和战利品。
 const Rift = preload("res://game/story/time_rift.gd")
-const FIRST := [6, 1, 13]  # 水途、炼火、落石
-const NEXT := [10, 5, 15]  # 水龙、火神、激石
+const SPELLS := [6, 1, 13, 10, 5, 15]  # 水途、炼火、落石，水龙、火神、激石
+
+
+static func active(b) -> bool:
+	return b.fixed == 8 and not b.sides[1].is_empty() and b.sides[1][0].id == Rift.LIN
 
 
 static func begin(f) -> bool:
@@ -64,13 +67,13 @@ static func cast_next(f) -> void:
 	var extra: Dictionary = f.current.extra
 	var target: Dictionary = extra.baima_target
 	var turn: int = extra.casts
-	var spell: int = FIRST[turn] if turn < FIRST.size() else NEXT[turn % NEXT.size()]
+	var spell: int = SPELLS[turn]
 	extra.casts += 1
 	b._clear_action()
 	b.actor = b.sides[1][0]
-	# 单体命中，沿用计策的兵力扣减、动画、字样和音效。只在目标倒下后结束。
+	# 仅限神秘人演出。两组计策各播一次，防止兵力不减时一直重复最后三计。
 	b.message = b.magic(b.actor, target, spell, true)
-	if not b.fielded(target):
+	if not b.fielded(target) or extra.casts >= SPELLS.size():
 		b.ended = "baima"
 
 

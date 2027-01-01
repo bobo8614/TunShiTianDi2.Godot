@@ -260,12 +260,7 @@ func _leave_shop():
 	var walk = ui.campaign.walk_scene
 	walk.start()
 	walk.passage(host, [[MOTHER, Vector2i(4, 14), "D"]])
-	if walk.paths.is_empty():
-		wu.town.remove(MOTHER)
-	else:
-		wu.walking = true
-		ui.change(ui.Mode.APPROACH)
-	host.refresh()
+	wu.play_resident_walk(wu.town.remove.bind(MOTHER))
 
 
 func _river(code: String, room: String, id: int) -> bool:

@@ -117,6 +117,9 @@ func results():
 	check(army.member(177).hp == limit and limit == army.maximum(177, 60) and limit < 9999, "我方成长")
 	check(army.maximum(177, 61) > limit, "下一级兵力")
 	check(army.study_school(177) == 2 and army.skills(177) == army.skills(15), "智力 250 取庞统表")
+	var menu: Array = army.skills(177)
+	menu.clear()
+	check(35 in army.skills(177) and 35 in army.skills(15), "筛选菜单不改写本人和同表武将的计策")
 	for k in [5, 20, 30, 32, 35, 48]:
 		check(k in army.skills(177), "军师计策 " + str(k))
 	check(33 not in army.skills(177) and 30 not in army.skills(177, true), "学习表与行军可用范围")
@@ -270,15 +273,18 @@ func regional_encounters():
 		for i in 2:
 			var pos: Vector2i = row[i]
 			check(Former.Regions.region(pos, false, false) == zone, "地区 " + str(pos))
+			var nearest := {}
 			for post in Former.sites(army.db):
 				check(pos.distance_squared_to(post[0]) > (400 if i else 196), "远离旧战场 " + str(pos))
+				if Former.Regions.region(post[0], false, false) != zone:
+					continue
+				var distance := pos.distance_squared_to(post[0])
+				for id in post[1]:
+					var name: String = army.who(id)
+					if expected.has(name) and (not nearest.has(name) or distance < nearest[name].distance):
+						nearest[name] = {"id": id, "chapter": post[2], "distance": distance}
 			place_world(pos, false, i == 1)
-			var seen := {}
-			for pick in Former.regional(army, pos):
-				var title: String = army.who(pick.id)
-				check(not seen.has(title), "名单不重名 " + title)
-				seen[title] = true
-			check(seen == expected, "同区水陆全名单 " + str(pos))
+			check(Former.regional(army, pos) == nearest.values(), "同区水陆去重、战役版本与抽选顺序 " + str(pos))
 			var actual := {}
 			for n in 4096:
 				army.rng.seed = 88001 + n

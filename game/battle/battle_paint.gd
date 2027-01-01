@@ -70,17 +70,19 @@ static func gauge_steps(hp: int, tier: int) -> int:
 	return clampi((hp + step - 1) / step, 0, GAUGE_MARKS)
 
 
+const HD_LABEL := [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN, Vector2.ZERO]
+const PIXEL_LABEL := [Vector2(-3, 0), Vector2(3, 0), Vector2(0, -3), Vector2(0, 3), Vector2.ZERO]
+
+
 func battle_label(x: int, y: int, value, pt: int, ink: Color, align: int, room: int):
-	var offset := 3 if ui.pixel else 1
-	for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-		text(x + d.x * offset, y + d.y * offset, room, value, pt, INK_EDGE, align)
-	text(x, y, room, value, pt, ink, align)
+	var offsets := PIXEL_LABEL if ui.pixel else HD_LABEL
+	draw_label(x, y, room, chinese.display(str(value)), pt, ink, align, 0, -1, offsets)
 
 
 const BATTLE_SLOTS_PER_SIDE := 5
-const NUMBER_OUTLINE := [
-	Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN,
-	Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)
+const NUMBER_LABEL := [
+	Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2),
+	Vector2(-2, -2), Vector2(2, -2), Vector2(-2, 2), Vector2(2, 2), Vector2.ZERO
 ]
 const NUMBER_MARGIN := 35 # 半个武将格、受击偏移和描边
 const RUSH_HOLD := .16
@@ -484,9 +486,8 @@ func _draw_damage_number(x: int, height: float, room: int, align: int, entry: Ba
 		number_ink = REFLECT_INK
 	# 在浅色水面和火光前保留一格深色轮廓，红字与绿色加号都用原字库。
 	number_ink.a = opacity
-	for offset in NUMBER_OUTLINE:
-		text(x + offset.x * 2., height + offset.y * 2., room, number, 26, Color(.07, .04, .09, opacity), align)
-	text(x, height, room, number, 26, number_ink, align)
+	var edge := Color(.07, .04, .09, opacity)
+	draw_label(x, height, room, chinese.display(number), 26, number_ink, align, 0, -1, NUMBER_LABEL, edge)
 
 
 # 全军状态每侧只画一次。阵眼继续保密，全部使用原战斗字号。

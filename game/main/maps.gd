@@ -46,6 +46,7 @@ var field_focus := ShaderMaterial.new()
 var grid: Image
 var story_pages := preload("res://game/world/story_pages.gd").new()
 var tomb := preload("res://game/world/tomb.gd").new()
+var sluice_door: Sprite2D
 var story_mask := 0
 var finite_map := false
 var pass_rim := false
@@ -668,7 +669,7 @@ func _bind_map_edges(entry: Dictionary, art: Dictionary) -> void:
 	if int(entry.kind) == 1:
 		backdrop_tile = paper.Layout.city_backdrop(grid, int(art.bank))
 	mat.set_shader_parameter("backdrop_tile", backdrop_tile)
-	# 洞窟和陵墓留黑。露天山道用相邻 FC 分屏续铺，通行仍按原图。
+	# 洞窟、陵墓和露天山道的 FC 邻屏只供显示。门、碰撞和宝箱仍查原图。
 	finite_map = int(entry.kind) in [4, 8]
 	pass_rim = entry.code in MapView.RIMS
 	var rim_texture: ImageTexture
@@ -677,7 +678,8 @@ func _bind_map_edges(entry: Dictionary, art: Dictionary) -> void:
 	for surface in [mat, room_focus]:
 		surface.set_shader_parameter("map_rim", rim_texture)
 		surface.set_shader_parameter("show_rim", pass_rim)
-	mat.set_shader_parameter("finite_map", finite_map)
+		surface.set_shader_parameter("repeat_rim_edges", entry.code == "5D")
+		surface.set_shader_parameter("finite_map", finite_map)
 	room_focus.set_shader_parameter("black_exterior", backdrop_tile < 0 or finite_map)
 
 
@@ -883,6 +885,37 @@ func _draw_story_objects(code: String, use_stage: bool, origin: Vector2, scale_f
 	if front.wu.unlocked:
 		front.wu.voyage.display(use_stage, origin, scale_factor)
 	tomb.display(self, code, use_stage, origin, scale_factor)
+	if code == "57" or sluice_door:
+		_display_sluice_door(code, use_stage, origin, scale_factor)
+
+
+# 日版 $6A078、$6A081 两个驻场对象，原画上下相接。门锁和放水是两个独立事件。
+func _display_sluice_door(code: String, use_stage: bool, origin: Vector2, scale_factor: float):
+	var locked := false
+	if code == "57" and front.campaign.step >= 0 and not overview and not layer_view:
+		var flags: Dictionary = front.field.s.flags
+		locked = not flags.get("dam_key", false) and not flags.get("dam_open", false)
+	if not locked:
+		if sluice_door:
+			sluice_door.hide()
+		return
+	if not sluice_door:
+		sluice_door = Sprite2D.new()
+		sluice_door.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		sluice_door.texture = ImageTexture.create_from_image(preload("res://assets/world/sluice.png"))
+		sluice_door.region_enabled = true
+		sluice_door.region_rect = Rect2(0, 4, 16, 16)
+		add_world(sluice_door)
+	sluice_door.show()
+	var at := Vector2(41.5, 20.5)
+	if use_stage:
+		sluice_door.position = paper.project(at)
+		sluice_door.scale = Vector2.ONE * paper.ratio(at) / 16.
+		sluice_door.z_index = paper.order(at.y + .5) + 47
+	else:
+		sluice_door.position = (origin + at * 16. * scale_factor).round()
+		sluice_door.scale = Vector2.ONE * scale_factor
+		sluice_door.z_index = 1
 
 
 func _update_caption(entry: Dictionary, hdr: bool, lit: bool) -> void:
@@ -1427,6 +1460,14 @@ func start_step(d: Vector2):
 		return
 	if !link.is_empty():
 		pending = link
+	# 露天山道只从山口通行。山庄北沿可能是图外，也可能是图内的回程格（水镜庄）。
+	# 有门表的传送已优先处理，保留侧路、南口和山洞里的正常出口。
+	elif (
+		(flag == -1 and on_mountain())
+		or (d == Vector2.UP and flag in [-1, 9] and maps[index].code in MapAir.PATH_SECTIONS)
+	):
+		try_step(q, d, false)
+		return
 	elif !history.is_empty() and (flag == 9 or flag == -1):
 		returning = true
 	else:

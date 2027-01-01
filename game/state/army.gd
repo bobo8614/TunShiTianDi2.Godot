@@ -40,7 +40,11 @@ const GOLD_MAX = 9999999
 const OldGenerals = preload("res://game/wu/returning_generals.gd")
 const EnemyGear = preload("res://game/state/enemy_gear.gd")
 signal collection_changed(recent: Array)
-var db: Dictionary
+var _skill_lists := {}
+var db: Dictionary:
+	set(value):
+		db = value
+		_skill_lists.clear()
 var state: Dictionary
 var faces: Image
 var figures: Image
@@ -177,10 +181,15 @@ func formation() -> String:
 	return spell(21 + state.form).name
 
 
+func _officer_entry(id: int):
+	var key := str(id)
+	var members: Dictionary = state.get("members", {})
+	return members[key] if members.has(key) else state.get("ally_book", {}).get(key, {})
+
+
 func surrendered(id: int, entry = null) -> bool:
 	if entry == null:
-		var key := str(id)
-		entry = state.get("members", {}).get(key, state.get("ally_book", {}).get(key, {}))
+		entry = _officer_entry(id)
 	return entry is Dictionary and entry.get("surrendered") == true
 
 
@@ -581,15 +590,18 @@ func equip_set(id: int, best: bool):
 	# 比较实际增益，计入属性上限和不叠加的马速。相同增益先攻、再智、再速。
 	for target in range(TREASURE, WEAR_LIMIT):
 		var slots := gear_slots(worn_rows)
-		var before := stats(id)
+		var before := stats_from_slots(id, slots)
+		var trial := slots.duplicate()
+		var full := used_slots(id) >= LIMIT
 		var gain := 0
 		var choice := 0
 		for k in [XIANG_YU_GLOVES, MENGDE_BOOK, RED_HARE, SPEED_BOOTS, DILU, WHITE_HORSE]:
 			if k not in treasures or k in slots:
 				continue
-			if used_slots(id) >= LIMIT and not bag(id).any(func(r): return r[0] == k):
+			if full and not bag(id).any(func(r): return r[0] == k):
 				continue
-			var after := stats(id, replacement(slots, target, k))
+			trial[target] = k
+			var after := stats_from_slots(id, trial)
 			var delta: int = after.ap - before.ap + after.iq - before.iq + after.speed - before.speed
 			if delta > gain:
 				gain = delta
@@ -611,8 +623,11 @@ func equip_stock(id: int, k: int, target := -1):
 
 
 func stats(id: int, alternate = null) -> Dictionary:
-	var raw := officer(id)
-	var s := equipped_stats(raw, gear(id) if alternate == null else gear_slots(alternate))
+	return stats_from_slots(id, gear(id) if alternate == null else gear_slots(alternate))
+
+
+func stats_from_slots(id: int, slots: Array) -> Dictionary:
+	var s := equipped_stats(officer(id), slots)
 	# $AD02、$E961 拜父后，取用装备效果后再写入固定武力和智力。
 	if id == 9 and state.flags.get("guan_ping_adopted", false):
 		s.strength = 170
@@ -846,13 +861,14 @@ func available() -> int:
 
 
 # 东征降将做军师时，用装备后的当前智力匹配。图鉴在标题页还可能只有归档的装备。
-func study_school(id: int) -> int:
-	var raw := officer(id)
-	if not surrendered(id):
-		return raw.school
-	var key := str(id)
-	var entry: Dictionary = state.get("members", {}).get(key, state.get("ally_book", {}).get(key, {}))
-	return OldGenerals.school(db, stats(id, entry.get("wear", [])).iq)
+func study_school(id: int, entry = null, equipped_iq := -1) -> int:
+	if entry == null:
+		entry = _officer_entry(id)
+	if not surrendered(id, entry):
+		return officer(id).school
+	if equipped_iq < 0:
+		equipped_iq = stats(id, entry.get("wear", [])).iq
+	return OldGenerals.school(db, equipped_iq)
 
 
 func skills(id: int, field := false, level := 0) -> Array:
@@ -862,22 +878,30 @@ func skills(id: int, field := false, level := 0) -> Array:
 
 
 func skills_for_school(school: int, field: bool, level: int) -> Array:
+	# 同一学习表和等级的可用计策相同。每次仍按当前装备选表，调用者拿到独立列表。
+	var lv: int = level if level else state.level
+	var key := Vector3i(school, lv, int(field))
+	if _skill_lists.has(key):
+		return _skill_lists[key].duplicate()
 	var top := [0, 0, 0, 0]
 	var rest := []
 	for k in db.schools[school]:
-		if spell(k).level > (level if level else state.level):
+		var skill := spell(k)
+		if skill.level > lv:
 			continue
 		if field and k in [28, 29, 30]:
 			continue
 		if k <= 20:
-			top[spell(k).kind] = k
+			top[skill.kind] = k
 		elif not field or k <= 30 or k >= 49:
 			rest.append(k)
 	var out := []
 	for k in top:
 		if k and (not field or k >= 16):
 			out.append(k)
-	return out + rest
+	out.append_array(rest)
+	_skill_lists[key] = out
+	return out.duplicate()
 
 
 static func same_formation(spell_id: int, form: int) -> bool:

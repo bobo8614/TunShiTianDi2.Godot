@@ -253,7 +253,7 @@ func valid(record) -> bool:
 		and Wu.valid(state)
 		and RescueParty.valid(state, record.at[0])
 		and _valid_detached_gear(state.flags)
-		and _valid_allies(state.get("ally_book", {}))
+		and valid_allies(state.get("ally_book", {}))
 		and _valid_important_items(state.get("key_items"))
 		and _valid_armory(state.get("armory"))
 	)
@@ -343,20 +343,24 @@ func _valid_state(state: Dictionary) -> bool:
 	return true
 
 
-func _valid_allies(allies) -> bool:
+# 旧存档允许带前导零的编号，共享图鉴另要求规范编号和关平拜父标记。
+func valid_allies(allies, from_shared := false) -> bool:
 	if not allies is Dictionary:
 		return false
 	for key in allies:
-		if not key is String or not key.is_valid_int() or not EnemyBook.recruitable(int(key), allies[key]):
+		if not key is String or not key.is_valid_int():
 			return false
+		var id := int(key)
 		var entry = allies[key]
+		if not EnemyBook.recruitable(id, entry) or (from_shared and str(id) != key):
+			return false
 		if not entry is Dictionary or not entry.get("level") is int or entry.level < 1 or entry.level > 99:
 			return false
 		if not entry.get("tp") is int or entry.tp < 0 or entry.tp > 255:
 			return false
-		if not valid_wear(entry.get("wear"), int(key)):
+		if not valid_wear(entry.get("wear"), id):
 			return false
-		if not entry.get("guest") is bool:
+		if not entry.get("guest") is bool or (from_shared and not entry.get("adopted") is bool):
 			return false
 	return true
 
@@ -646,6 +650,8 @@ func restore(slot: int) -> bool:
 	_restore_history(record)
 	_restore_camera()
 
+	if Migration.resume_baima_retreat(story):
+		return true
 	if restart_room:
 		story.transfer_party(story.Two.GUAN_ROOM)
 		host.front.field.update_walk()

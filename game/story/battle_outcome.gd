@@ -57,13 +57,12 @@ static func _special_outcome(story, group: int, outcome: String) -> bool:
 				story.run([])
 				return true
 			if story.step == Two.Step.AUDIENCE and group == 8 and outcome in ["baima", "win"]:
-				if outcome == "win":
-					# 原卡 $6341 的第 7 位记录首战获胜，与客将是否在本战阵亡分开判定。
+				# 只有首胜且客将健在才接加战。客将缺席或加战被提前结束时照常收兵。
+				if outcome == "win" and not Two.won(field.s.flags, 8):
 					field.s.flags.done_8 = true
-					if not field.baima_challenge():
-						field.s.flags.baima_guest_down_at_win = true
-				else:
-					story.baima_retreat()
+					if field.baima_challenge():
+						return true
+				story.baima_retreat()
 				return true
 		4:
 			if group in [28, 29, 30, 31] and outcome != "win":
@@ -100,6 +99,8 @@ static func _southern_retreat(story, group: int, outcome: String) -> bool:
 		field.s.flags.done_41 = true
 		story.run([["say", "2f5"], ["stage", Five.Step.JINNANG]])
 		return true
+	if group == 43 and outcome == "win" and story.step == Five.Step.JINNANG:
+		outcome = "lure"
 	if group in [42, 43] and outcome == "lure":
 		story.actions.clear()
 		story.run(Five.lure(group))
@@ -119,6 +120,10 @@ static func _reset_fancheng(host) -> void:
 static func _northern_retreat(story, group: int, outcome: String) -> bool:
 	var host = story.host
 	var field = story.field
+	# 跳过过场直接离场时也要清掉闪白和输入。只有已经正确反咒才能追击。
+	if group in [115, 116] and outcome == "win" and story.step == Six.Step.WEI:
+		outcome = "lure" if group == 116 and field.thunder.countered else "thunder"
+		field.thunder.clear(field)
 	if group in [115, 116] and outcome in ["thunder", "lure"]:
 		_resolve_thunder(story, group, outcome)
 		return true

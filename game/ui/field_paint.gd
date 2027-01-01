@@ -713,8 +713,9 @@ func caption(label: String):
 
 # 试穿时连同武器一起计算会心，不能取身上仍穿戴的武器。
 func equipment_stats(id: int, rows: Array) -> Dictionary:
-	var a: Dictionary = army.stats(id, rows)
-	a.gear = army.gear_slots(rows)
+	var slots: Array = army.gear_slots(rows)
+	var a: Dictionary = army.stats_from_slots(id, slots)
+	a.gear = slots
 	a.critical = critical_rate(id, a)
 	return a
 
@@ -1479,9 +1480,8 @@ func _draw_recipient_header(gear: bool, stat: String) -> void:
 
 
 func _draw_equipment_offer(id: int, y: int, item_id: int, slot: int, stat: String, selected: bool) -> void:
-	var stats: Dictionary = army.stats(id)
-	var now: int = stats[stat]
 	var slots: Array = army.gear(id)
+	var now: int = army.stats_from_slots(id, slots)[stat]
 	var target := slot
 	# 宝物有两个装备格。确认替换时按玩家指定的格子计算增减。
 	if slot == army.TREASURE:
@@ -1498,8 +1498,9 @@ func _draw_equipment_offer(id: int, y: int, item_id: int, slot: int, stat: Strin
 	elif target < 0:
 		text(921, y, 220, "需替换宝物", 26, DIM, 2)
 	else:
-		var projected: Dictionary = army.stats(id, army.replacement(slots, target, item_id))
-		var after: int = projected[stat]
+		# gear() 返回本次预览的独立槽位，不改动身上的行装。
+		slots[target] = item_id
+		var after: int = army.stats_from_slots(id, slots)[stat]
 		var delta := after - now
 		text(913, y, 116, after, 28, WHITE, 2)
 		text(

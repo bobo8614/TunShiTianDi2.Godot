@@ -850,6 +850,13 @@ func rebel():
 		)
 	else:
 		check(c.step == Step.ALLIANCE and not (67 in f.s.order + f.s.reserve), "Lv Bu defeated")
+	var saved_code: String = c.code
+	var saved_cell := cell()
+	warp("R47-8", 8, 12)
+	check(not app.people.by_slot(82) and not app.people.by_slot(83), "Ma brothers left home after battle 55")
+	greet(80)
+	check("\f".join(ui.pages) == c.text_for("59d"), "student reports departure for Xinye")
+	warp(saved_code, saved_cell.x, saved_cell.y)
 	cave(false)
 	march_to(247, 247, "42")
 	march_to(17, 29, "00")

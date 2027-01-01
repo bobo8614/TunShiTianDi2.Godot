@@ -199,7 +199,7 @@ func load_area(host: Node2D, entry: Dictionary, art: Dictionary, visual: Image):
 	# 只有城镇和第 7、8 图块库需要按邻格修正岸角，其余分屏可直接采样原格。
 	var simple: bool = host.mobile_world != null and city.kind != 1 and city.bank not in [7, 8]
 	plan.material.shader = MobileSurface.SIMPLE_PLAN if simple else preload("terrain_plan.gdshader")
-	for id in ["finite_map", "map_rim", "empty_region", "backdrop_tile", "atlas"]:
+	for id in ["finite_map", "map_rim", "repeat_rim_edges", "empty_region", "backdrop_tile", "atlas"]:
 		plan.material.set_shader_parameter(id, host.mat.get_shader_parameter(id))
 	for id in ["layers", "atlas", "shadow_map", "fire_walls", "wall_fire_mask"]:
 		mat.set_shader_parameter(id, host.mat.get_shader_parameter(id))

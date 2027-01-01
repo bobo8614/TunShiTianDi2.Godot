@@ -21,7 +21,8 @@ func run():
 			continue
 		app.open_map(app.by_code[e.code])
 		var mountain: bool = e.code in ["65", "66", "68"]
-		assert(app.finite_map != mountain and app.pass_rim == mountain, e.code)
+		var rim: bool = e.code not in ["58", "59", "5A", "60", "64"]
+		assert(app.finite_map != mountain and app.pass_rim == rim, e.code)
 		borders += 1
 		for key: Vector2i in app.doors:
 			var row: Array = app.doors[key]
@@ -65,9 +66,15 @@ func run():
 			var frame := root.get_texture().get_image()
 			var point := Vector2i(app.paper.project(Vector2(at + exit * 3) + Vector2(.5, .5)))
 			if not Rect2i(Vector2i.ZERO, size).has_point(at + exit * 3):
-				assert((frame.get_pixelv(point) != Color.BLACK) == mountain, "terrain border " + e.code)
-				if not mountain:
+				var scenery: bool = mountain or e.code == "5D"
+				assert((frame.get_pixelv(point) != Color.BLACK) == scenery, "terrain border " + e.code)
+				if not scenery:
 					black += 1
+			if e.code == "5D":
+				assert(app.tile_flag(at + exit) == -1, "5D background must not extend the playable grid")
+				for distance in [2, 4, 6]:
+					var beyond := Vector2i(app.paper.project(Vector2(at + exit * distance) + Vector2(.5, .5)))
+					assert(frame.get_pixelv(beyond) != Color.BLACK, "5D ground beyond " + str(at))
 			if e.code == "03":
 				frame.save_png(ProjectSettings.globalize_path("res://build/low_cave.png"))
 			app.gate_delay = 0
@@ -78,6 +85,6 @@ func run():
 			)
 			entries += 1
 			print("PASS ", e.code, " ", at, " -> ", exit)
-	assert(entries == 21 and black == 14 and borders == 28)
+	assert(entries == 21 and black == 12 and borders == 28)
 	print("PASS ", borders, " maps, ", entries, " round trips, ", black, " black openings")
 	quit()

@@ -839,9 +839,11 @@ func _before_guandu_step(cell: Vector2i) -> bool:
 		var group: int = Two.BAIMA[cell]
 		if field.s.members.has("32") or field.s.members.has("33"):
 			if Two.won(field.s.flags, group):
-				# 旧档若是带健将打赢后没接加战，只补加战。缺席取胜后即使复活也放行。
-				if group == 8 and not field.s.flags.get("baima_guest_down_at_win", false):
-					return field.baima_challenge()
+				# 旧档只记首胜时接回加战。若客将已经倒下，直接退回冀州。
+				if group == 8:
+					if not field.baima_challenge():
+						baima_retreat()
+					return true
 				return false
 			ui.encounter(group)
 			return true

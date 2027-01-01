@@ -1,0 +1,13 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://0tfqg85ovx74"
+path="res://.godot/imported/sluice.png-81ded1a068b16c3b1215fd1c36823c0a.image"
+
+[deps]
+
+source_file="res://assets/world/sluice.png"
+dest_files=["res://.godot/imported/sluice.png-81ded1a068b16c3b1215fd1c36823c0a.image"]
+
+[params]

@@ -32,8 +32,6 @@ static func current(story) -> String:
 
 static func _hebei(step: int, flags: Dictionary, members: Dictionary, roster) -> String:
 	if step == Two.Step.AUDIENCE:
-		if flags.get("baima_guest_down_at_win", false):
-			return "白马坡 · 已击退神秘将军"
 		if members.has("32"):
 			return "白马坡 · 颜良出阵"
 		if members.has("33"):

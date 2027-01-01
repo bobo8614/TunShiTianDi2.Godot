@@ -15,7 +15,12 @@ const SHOP_SIGNS := {
 	"R53-14": 5
 }
 const Fleet = preload("res://game/paper/fleet.gd")
-const RIMS := ["65", "66", "68"]
+# 原卡邻屏的 08 格保持黑色。未使用的洞窟不加载邻图。
+const CAVE_RIMS := [
+	"03", "04", "11", "12", "2A", "3E", "40", "51", "52", "53", "54", "55", "56", "5D", "61",
+	"P125-27", "P125-13", "P125-18", "V3E-20-107", "R108-30"
+]
+const RIMS := CAVE_RIMS + ["65", "66", "68"]
 const ART_MAP := {"S41-8": "0E", "R103-14": "81"}
 
 var empty_region := false

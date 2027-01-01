@@ -33,7 +33,7 @@ func review(v: Dictionary):
 	v = Probe.presentation(v)
 	var group := Probe.group_command(v)
 	initialize_battle()
-	Probe.prepare_command(v, b, army)
+	v = Probe.prepare_playback(v, ui, check)
 	var sfx = host.sfx
 	sfx.stop_all()
 	var start: int = sfx._turn

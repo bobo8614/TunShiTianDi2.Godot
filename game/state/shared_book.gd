@@ -12,22 +12,7 @@ var dirty := false
 func valid(value, records) -> bool:
 	if not value is Dictionary or value.get("version") != 1:
 		return false
-	if not Book.valid(value.get("enemy_book")) or not value.get("ally_book") is Dictionary:
-		return false
-	for key in value.ally_book:
-		if not key is String or str(int(key)) != key or not Book.recruitable(int(key), value.ally_book[key]):
-			return false
-		var row = value.ally_book[key]
-		if not row is Dictionary or not row.get("level") is int or row.level < 1 or row.level > 99:
-			return false
-		if not row.get("tp") is int or row.tp < 0 or row.tp > 255:
-			return false
-		if not records.valid_wear(row.get("wear"), int(key)):
-			return false
-		for flag in ["guest", "adopted"]:
-			if not row.get(flag) is bool:
-				return false
-	return true
+	return Book.valid(value.get("enemy_book")) and records.valid_allies(value.get("ally_book"), true)
 
 
 func load_folder(records):
@@ -50,11 +35,7 @@ func load_folder(records):
 
 func _merge_allies(records, state: Dictionary) -> void:
 	var allies: Dictionary = data.ally_book
-	var waiting = state.flags.get("chapter_two_liu", {})
-	var entries: Dictionary = state.get("ally_book", {}).duplicate()
-	if waiting is Dictionary and waiting.get("members") is Dictionary:
-		entries.merge(waiting.members, true)
-	entries.merge(state.members, true)
+	var entries := Book.ally_entries(state, Book.waiting_members(state))
 	for key in entries:
 		if not key is String or not Book.recruitable(int(key), entries[key]):
 			continue
@@ -123,9 +104,10 @@ func capture(records, recent: Array = []):
 
 
 func collection(records, playing: bool) -> Array:
-	load_folder(records)
 	if playing:
 		capture(records)
+	else:
+		load_folder(records)
 	# 借用只读武将数据库计算图鉴数值，首页不创建游戏进度，也不借用预览队伍。
 	var view := Army.new()
 	view.db = records.army.db

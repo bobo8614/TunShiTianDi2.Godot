@@ -95,6 +95,8 @@ static func _set_flag(story, flag: String) -> void:
 	var flags: Dictionary = field.s.flags
 	flags[flag] = true
 	match flag:
+		"dam_key":
+			story.host.refresh()
 		"lv_rebel":
 			if Rift.recruited(flags, 67):
 				story.roster.sync_story()

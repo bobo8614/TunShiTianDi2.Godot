@@ -113,11 +113,7 @@ func leave(ids: Array, returned := false):
 			Book.archive(army, id)
 		army.recover_battle_items(army.bag(id))
 		bags[str(id)] = army.bag(id) + army.loadout(id)
-		s.order.erase(id)
-		s.reserve.erase(id)
-		s.members.erase(str(id))
-		if s.advisor == id:
-			s.advisor = 0
+		_remove_member(id)
 	_return_departed_gear()
 	# $EBDF 暂离和指定交接仍保留原槽，例如陈登进槽 2 时承接朱灵的行装。
 	# 郑玄读 $6500 的开箱位，渡口读 $6300 的收信位，两者均不检查当前辎重。
@@ -311,6 +307,11 @@ func dismiss(id: int) -> bool:
 func _release_officer(id: int):
 	Book.archive(army, id)
 	_return_gear(id)
+	_remove_member(id)
+
+
+# 剧情暂离与正式解雇各自处理行装，名册和军师席位统一清理。
+func _remove_member(id: int):
 	s.order.erase(id)
 	s.reserve.erase(id)
 	s.members.erase(str(id))

@@ -60,6 +60,7 @@ func set_map(land: ShaderMaterial):
 		"atlas",
 		"map_rim",
 		"show_rim",
+		"repeat_rim_edges",
 		"loop_columns",
 		"finite_map",
 		"shadow_atlas",

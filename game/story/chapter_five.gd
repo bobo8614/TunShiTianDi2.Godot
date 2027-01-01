@@ -206,7 +206,7 @@ static func speak(
 				return jinnang()
 		"R47-8":
 			if slot in [80, 81]:
-				if flags.get("done_55", false):
+				if flags.get("done_55", false) or step >= Step.ALLIANCE:
 					return [["say", "59d"]]
 				var ready := step >= Step.REBEL
 				if not ready and not flags.get("met_ma", false) and 13 not in party:

@@ -13,12 +13,6 @@ const Six = preload("res://game/story/chapter_six.gd")
 static func restore(state: Dictionary, step: int, code: String, roster):
 	var flags: Dictionary = state.flags
 	match state.chapter:
-		2:
-			# 兼容只记录战号的旧档。已缺席的客将不能在读档复活后补打神秘人。
-			if step == Two.Step.AUDIENCE and Two.won(flags, 8):
-				for id in [32, 33]:
-					if state.members.has(str(id)) and not roster.army.standing(id):
-						flags.baima_guest_down_at_win = true
 		3:
 			if flags.get("done_22", false):
 				flags.yiji_report = true
@@ -118,6 +112,11 @@ static func _restore_northern_campaign(flags: Dictionary, step: int, code: Strin
 	if step >= Six.Step.WEI and (not flags.get("lu_dispatch", false) or flags.get("done_113", false)):
 		flags.lu_report = true
 		flags.lu_audience = true
+	# 旧档把落雷过场写成了普通胜利，导致五丈原不再触发。只重开尚未完成的过场。
+	if step == Six.Step.WEI and not flags.get("done_117", false):
+		if not flags.get("wei_done", false) and not flags.get("spell_done", false):
+			flags.erase("done_115")
+		flags.erase("done_116")
 	if step >= Six.Step.LAST:
 		if roster.carries(0x65) or flags.get("bagua_done", false):
 			flags.medicine_bought = true
@@ -256,7 +255,10 @@ static func allowed(
 				and step <= Five.Step.JINNANG
 			)
 		"R47-8" when id in [16, 17]:
-			return chapter == 5 and not flags.get("alliance_done", false)
+			return (
+				chapter == 5 and step < Five.Step.ALLIANCE
+				and not flags.get("done_55", false) and not flags.get("alliance_done", false)
+			)
 		"R47-10" when id == 70:
 			return chapter == 5 and not flags.get("huangzhong_done", false)
 		"3B", "3C":

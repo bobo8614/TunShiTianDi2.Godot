@@ -17,6 +17,7 @@ var fallen_trial := 0
 var retried := []
 var watch_loss := -2
 var loss_verified := false
+var scene_wins := []
 
 
 func force_win(group: int):
@@ -61,6 +62,18 @@ func observe_defeat(group: int):
 
 
 func combat_turn(group: int):
+	if scenario == "scenes" and group in [32, 43] and group not in scene_wins and f.current.id == "battle_text":
+		# 模拟在放行、诱敌对白期间强制触发胜利。仍应留在原来的剧情回调里。
+		var prior := [f.s.xp, f.s.gold, f.fight.message]
+		for enemy in f.fight.sides[1]:
+			f.fight.set_hp(enemy, 0)
+		f.fight._check_defeat()
+		check(f.fight.ended == "win", "early scene result")
+		f.settle()
+		check(f.combat and f.current.id == "battle_text", "scene not replaced by rewards")
+		check(prior == [f.s.xp, f.s.gold, f.fight.message], "same scene and rewards")
+		scene_wins.append(group)
+		return
 	if watch_loss == group and f.current.id == "result":
 		observe_defeat(group)
 		return
@@ -139,7 +152,7 @@ func combat_turn(group: int):
 		# 长沙关黄单挑时总攻不可选。
 		if f.fight.duel():
 			select(0)
-		elif "--orders" in opts or (scenario == "valley" and not f.fight.jp_orders):
+		elif "--orders" in opts or (scenario.begins_with("valley") and not f.fight.jp_orders):
 			order_tactics()
 		else:
 			select(1)
@@ -357,36 +370,25 @@ func clear_with_fallen(guest: int):
 		check(f.s.order == [1, 7, guest] and visitor_wins.is_empty(), "guest remains in roster")
 		reload_here()
 		return
-	check(f.fight.ended == "win" and f.s.flags.get("done_8", false), "first victory recorded")
-	check(f.s.order == [1, 7, guest] and not army.standing(guest), "keep down guest")
-	check(cell() == Vector2i(304, 113) and visitor_wins.is_empty(), "no event retreat")
+	check(f.fight.ended == "win" and f.s.gold > start_gold, "first victory recorded")
+	check(f.s.order == [1, 7] and not f.s.members.has(str(guest)), "fallen guest withdrawn")
+	check(cell() == Vector2i(319, 21) and visitor_wins.is_empty(), "no spells on an absent guest")
 	if stop:
 		return
-	here("客将缺席取胜，仍留原地")
+	here("客将缺席取胜，收兵退回冀州")
 	check(not c.roster.carries(98), "no extra medicine")
 	var money := [f.s.gold, f.s.xp]
 	reload_here()
-	f.encounters = false
-	walk(D)
-	check(cell() == Vector2i(304, 114), "pass cleared battlefield")
-	walk(D)
-	walk(U)
-	walk(U)
-	check(cell() == Vector2i(304, 113) and money == [f.s.gold, f.s.xp], "no repeated reward")
-	go(307, 86)
-	check(not c.board_if_ready(Vector2.UP) and c.moored_port() == 2, "no return route")
-	go(304, 113)
-	check(not army.standing(guest), "no free revival")
-	if real and not stop:
-		advise(1)
-		magic(52, guest)
-		check(army.standing(guest), "manual revival by Liu Bei")
-		reload_here()
-		f.encounters = false
-		walk(D)
-		check(cell() == Vector2i(304, 114) and not busy(), "no extra fight after revival")
-	check(visitor_wins.is_empty() and money == [f.s.gold, f.s.xp], "cleared remains cleared")
-	check(not f.s.flags.get("yan_fallen" if guest == 32 else "wen_fallen", false), "no removal")
+	check(money == [f.s.gold, f.s.xp], "no repeated reward")
+	go(319, 20)
+	go(16, 8)
+	meet(7, 5)
+	if guest == 32:
+		meet(9, 5)
+		check(f.s.members.has("33") and not f.s.flags.get("done_8", false), "Wen Chou can fight")
+	else:
+		city("19")
+		check(c.view == "guan" and c.step == c.Two.Step.GUAN_LEAVE, "letter reaches Guan Yu")
 	reload_here()
 
 
@@ -537,6 +539,10 @@ func yuejun():
 	city("00")
 
 
+func to_lu(book := true):
+	super.to_lu(book and scenario != "valley_no_book")
+
+
 func run():
 	for arg in opts:
 		if arg.begins_with("--case="):
@@ -586,6 +592,14 @@ func run():
 			to_bowang()
 			reload_here()
 			return_to_xinye()
+		"scenes":
+			load_game(5)
+			wins = [28, 29, 30, 31, 44]
+			part6()
+			reload_here()
+			part7()
+			check(scene_wins == [32, 43] and f.s.flags.get("fan_taken", false), "both scenes completed")
+			reload_here()
 		"red":
 			load_game(5)
 			wins = [28]
@@ -639,11 +653,13 @@ func run():
 			if not real:
 				check(injected == wins, "Luoyang waves in order")
 			reload_here()
-		"valley":
+		"valley", "valley_no_book":
 			load_game(17)
 			wins = [109, 111, 112]
 			part18()
 			reload_here()
+			check(c.roster.carries(0x6a) == (scenario == "valley"), "rain book stays optional")
+			check(c.step == c.Six.Step.WEI and f.s.flags.get("lu_report", false), "Lu messenger after victory")
 		_:
 			check(false, "unknown case")
 	if watch_loss != -2:

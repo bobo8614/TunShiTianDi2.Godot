@@ -3,7 +3,7 @@
 
 #include "terrace.gdshaderinc"
 uniform bool terraced;
-// 切图时只生成一次。有限地图的外圈保留空白。
+// 切图时只生成一次。洞窟按原卡邻屏取格，无地形的部分保持空白。
 // R 为原图块，G 为材质属性，B 为水面标志。纯黑背景单独编码。
 void fragment(){
 	vec2 p=(floor(FRAGCOORD.xy)-vec2(32.)+.25)*16.;

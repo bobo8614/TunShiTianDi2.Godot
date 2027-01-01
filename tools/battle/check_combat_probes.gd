@@ -135,6 +135,31 @@ func visibility(v: Dictionary):
 		compare(got == v.shown[at][1], "visibility", "%s t%d %d vs %d" % [v.name, t, got, v.shown[at][1]])
 
 
+static func player_recast(v: Dictionary) -> bool:
+	return v.kind == "form" and v.caster < 5 and Army.same_formation(v.spell, v.forms[0])
+
+
+# 画面和时序检查都先执行我方指令，确保没有扣点、续阵、掷随机数或播放重复动作。
+static func check_recast(v: Dictionary, ui, verify: Callable) -> Dictionary:
+	var battle = ui.fight
+	var before: Dictionary = battle.buffs[0].duplicate(true)
+	var spent: int = ui.army.state.spent
+	var voice: int = ui.host.sfx._turn
+	verify.call(ui.play_action(), v.name + " player command handled")
+	verify.call(battle.buffs[0] == before and ui.army.state.spent == spent, v.name + " no renewal or cost")
+	verify.call(battle.inputs == v.rng and battle.errors.is_empty(), v.name + " no player rolls")
+	verify.call(battle.playback.ticks == 0 and voice == ui.host.sfx._turn, v.name + " no duplicate clip")
+	return mirror_formation(v)
+
+
+static func prepare_playback(v: Dictionary, ui, verify: Callable) -> Dictionary:
+	prepare_command(v, ui.fight, ui.army)
+	if player_recast(v):
+		v = check_recast(v, ui, verify)
+		prepare_command(v, ui.fight, ui.army)
+	return v
+
+
 # 玩家不能原地重布本阵。另将原卡的同一条命令换到敌方，保留逐帧显隐、战报和耗时校验。
 static func mirror_formation(v: Dictionary) -> Dictionary:
 	var enemy := v.duplicate(true)
@@ -153,7 +178,7 @@ static func mirror_formation(v: Dictionary) -> Dictionary:
 
 func exercise(v: Dictionary):
 	prepare(v)
-	if v.kind == "form" and v.caster < 5 and Army.same_formation(v.spell, v.forms[0]):
+	if player_recast(v):
 		var before: Dictionary = b.buffs[0].duplicate(true)
 		same(v, "recast handled", b.step(), true)
 		same(v, "recast state", b.buffs[0], before)

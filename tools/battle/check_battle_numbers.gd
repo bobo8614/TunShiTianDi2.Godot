@@ -88,12 +88,16 @@ func action(healing: bool, twice: bool, rush: bool, capture: bool):
 	var steps := ceili(ui.timer * 60.)
 	var duration: float = ui.timer
 	var samples := 0
+	var recording := capture and not output.is_empty()
 	for step in steps:
 		ui.timer = duration - step / 60.
 		var tick: int = ui.playback_tick()
 		ui.clock = step / 60.
 		if not rush and (tick < first_tick - (30 if healing else 84) or tick > first_tick + 58) and not twice:
 			continue
+		# 截图时让场景光照跟随播放帧，便于不同机器和不同版本逐帧对照。
+		if recording:
+			stage.light.set_shader_parameter("scenery_seconds", ui.clock)
 		ui.queue_redraw()
 		await RenderingServer.frame_post_draw
 		var strike = stage.strike
@@ -103,13 +107,15 @@ func action(healing: bool, twice: bool, rush: bool, capture: bool):
 			peaks[strike.index].append(Paint.number_height(-1, strike.number_progress))
 		if healing and tick >= first_tick and tick < first_tick + 30:
 			healing_samples += 1
-		if capture and not output.is_empty():
+		if recording:
 			var img := root.get_texture().get_image()
 			check(img.save_png(output.path_join("frame-%03d.png" % frame)) == OK, "record")
 			if tick == first_tick + (12 if healing else 8):
 				img.save_png(output.path_join("healing.png" if healing else "damage.png"))
 			frame += 1
 		samples += 1
+	if recording:
+		stage.light.set_shader_parameter("scenery_seconds", -1.)
 	var after := []
 	for side in b.sides:
 		for unit in side:

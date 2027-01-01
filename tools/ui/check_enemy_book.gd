@@ -349,6 +349,17 @@ func collection_files():
 	var original = FileAccess.get_sha256(r.path(1))
 	var session: Dictionary = party.state.duplicate(true)
 	var b = r.shared
+	var legacy := {"level": 47, "tp": 160, "wear": [], "guest": false}
+	var archive := {"01": legacy}
+	var shared := {"version": 1, "enemy_book": [], "ally_book": archive}
+	check(r.valid_allies(archive), "legacy ally key without adoption flag")
+	check(not b.valid(shared, r), "shared book requires canonical ally keys")
+	shared.ally_book = {"1": legacy}
+	check(not b.valid(shared, r), "shared book requires adoption flag")
+	legacy.adopted = false
+	check(b.valid(shared, r) and not b.valid(shared.merged({"ally_book": archive}, true), r), "shared ally schema")
+	legacy.level = 100
+	check(not r.valid_allies(archive) and not b.valid(shared, r), "reject invalid levels in both books")
 	var empty: Array = b.collection(r, false)
 	check(
 		r._verified.is_empty() and empty.all(func(row): return row.is_empty()),

@@ -235,7 +235,7 @@ static func speak(
 		"S45-24":
 			return _li_hui_letter(step, id, flags, party)
 		"9F":
-			return _wang_ping_offer(step, id, flags)
+			return _wang_ping_offer(step, id, flags, hero)
 		"4B":
 			if id == 82 and flags.get("done_64", false) and not flags.get("lan_done", false):
 				return [["say", "459"], Choices.recruit("459", "收下吴兰？", [["flag", "lan_done"]])]
@@ -490,11 +490,13 @@ static func _li_hui_letter(step: int, id: int, flags: Dictionary, party) -> Arra
 	return []
 
 
-static func _wang_ping_offer(step: int, id: int, flags: Dictionary) -> Array:
+static func _wang_ping_offer(step: int, id: int, flags: Dictionary, hero: Vector2i) -> Array:
 	# $B2B0 南郑关内王平献计。万金只换开门，不直接记张鲁败绩。
 	if id == 252 and step == Step.SHU:
 		if flags.get("wang_done", false) or flags.get("zhanglu_done", false):
 			return [["say", "43e"]]
+		# 王平沿原路回到 (6, 2)，复命前转回交谈时的方向。
+		var face := Vector2(hero - Vector2i(6, 2))
 		return [
 			["say", "439"],
 			[
@@ -508,6 +510,7 @@ static func _wang_ping_offer(step: int, id: int, flags: Dictionary) -> Array:
 					["wait", 32],
 					["fade", "in", 16],
 					["march", [[507, 0x73342, false]]],
+					["turn", 507, face],
 					["say", "43d"],
 					["flag", "wang_done"]
 				],

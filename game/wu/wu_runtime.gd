@@ -177,17 +177,15 @@ func report_home():
 
 
 func objective() -> String:
-	if roaming:
-		var optional: String = quests.hint(ui.campaign.code)
-		if optional.is_empty():
-			optional = town.hint(ui.campaign.code)
-		return ("故地重游" if optional.is_empty() else optional) + " · 天下太平"
-	var local: String = quests.hint(ui.campaign.code)
+	var code: String = ui.campaign.code
+	var local: String = quests.hint(code)
 	if local.is_empty():
-		local = town.hint(ui.campaign.code)
+		local = town.hint(code)
+	if roaming:
+		return ("故地重游" if local.is_empty() else local) + " · 天下太平"
 	if local.is_empty():
 		# 暂缓接令的旧档也可能已乘过船，在洛阳接令时仍应指向孟津。
-		var at_start: bool = ui.campaign.code in ["9A", "8C", "1B"]
+		var at_start: bool = code in ["9A", "8C", "1B"]
 		var departed: bool = ui.campaign.ferry.canal.riding or (not at_start and field.s.flags.has("moored"))
 		local = Stage.hint(progress, departed)
 	return local + " · 东征"
@@ -313,6 +311,18 @@ func spring_ambush():
 	arrived("41")
 	town.deploy_lu()
 	engage("01")
+
+
+# 城内走动与退场共用这段收尾。人物已离场或已在目标格时不留下空的行走事件。
+func play_resident_walk(on_empty := Callable()):
+	var walk = ui.campaign.walk_scene
+	walking = not walk.paths.is_empty()
+	walk.active = walking
+	if walking:
+		ui.change(ui.Mode.APPROACH)
+	elif on_empty.is_valid():
+		on_empty.call()
+	host.refresh()
 
 
 func finish_walk() -> bool:
@@ -585,12 +595,12 @@ func after_battle():
 	if key == "06":
 		speak(chapter(key).aftermath, town.peace)
 		return
-	if key in ["02", "ST"]:
-		var leaving := town.ambushers(key)
-		town.populate(ui.campaign.code)
+	var ambush := key in ["02", "ST"]
+	var leaving := town.ambushers(key) if ambush else []
+	town.populate(ui.campaign.code)
+	if ambush:
 		town.withdraw(leaving)
-	else:
-		town.populate(ui.campaign.code)
+		return
 	host.refresh()
 	if key == "07A":
 		speak(chapter(key).interlude)

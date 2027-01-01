@@ -133,7 +133,10 @@ func run():
 func check_rain_at_bank():
 	var roster = ui.campaign.roster
 	check("夷陵" in field.paint.item_hint(Army.Items.RAIN_BOOK), "天书提示夷陵求雨")
-	field.army.bag(8).append([Army.Items.SECRET_BOOK, 1, false])
+	# 硬打赤壁的通关档仍会带着秘法书，不能假定读档后它一定消失。
+	var had_secret: bool = roster.carries(Army.Items.SECRET_BOOK)
+	if not had_secret:
+		field.army.bag(8).append([Army.Items.SECRET_BOOK, 1, false])
 	go(197, 259, true)
 	press()
 	var text := drain()
@@ -142,7 +145,8 @@ func check_rain_at_bank():
 	drain()
 	check(records.restore(3), "恢复未借船记录")
 	field.army.stash(Army.Items.RAIN_BOOK)
-	check(not roster.carries(Army.Items.SECRET_BOOK) and field.army.bag_index(8, Army.Items.RAIN_BOOK) < 0, "天书在辎重")
+	check(roster.carries(Army.Items.SECRET_BOOK) == had_secret, "保留赤壁战后的秘法书状态")
+	check(roster.carries(Army.Items.RAIN_BOOK) and field.army.bag_index(8, Army.Items.RAIN_BOOK) < 0, "天书在辎重")
 	go(197, 259, true)
 	press()
 	check("六甲天书" in drain() and page() == "confirm", "见陆逊直接求雨")

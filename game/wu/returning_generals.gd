@@ -1,6 +1,7 @@
 extends RefCounted
 ## 接诏后按旧战场所属的大地图地区抽将。沿用现有野战入口，不占居民槽。
 const Events = preload("res://game/story/field_tables.gd")
+const Book = preload("res://game/state/enemy_book.gd")
 const Gear = preload("res://game/state/enemy_gear.gd")
 const Regions = preload("res://game/wu/wu_regions.gd")
 const WEAPONS := [0, 56, 279, 66, 299, 35]
@@ -24,24 +25,34 @@ const SITES := {
 }
 # 只在第六章野外表中的王粲、丁斐、文聘。沿用关中一带的原编号和武将资料。
 const PATROL_ONLY := {148: Vector2i(173, 63), 162: Vector2i(225, 91), 190: Vector2i(209, 78)}
+static var _source: Dictionary
 static var _sites: Array = []
 static var _by_region := {}
 static var _classes := {}
 
 
 static func eligible(id: int) -> bool:
-	# 古城张飞、白马坡的关羽分身、大蛇与蛇都不是独立的敌将。
-	return id > 0 and id < 249 and id not in [3, 14, 29, 35, 231]
+	return Book.named(id)
 
 
 static func chapter(group: int) -> int:
-	for i in 5:
-		if group <= [5, 18, 23, 32, 55][i]:
-			return i + 1
-	return 6
+	# 按下一章的首战划分，保留图鉴跳过的第 32 战所属章节。
+	for i in range(1, Book.GROUPS.size()):
+		if group < Book.GROUPS[i][0]:
+			return i
+	return Book.GROUPS.size()
+
+
+static func _use_database(db: Dictionary):
+	if not is_same(_source, db):
+		_source = db
+		_sites = []
+		_by_region.clear()
+		_classes.clear()
 
 
 static func sites(db: Dictionary) -> Array:
+	_use_database(db)
 	if not _sites.is_empty():
 		return _sites
 	var built := []
@@ -53,11 +64,17 @@ static func sites(db: Dictionary) -> Array:
 		built.append([at, ids, chapter(group)])
 	for id in PATROL_ONLY:
 		built.append([PATROL_ONLY[id], [id], 6])
+	# 只索引固定战场。按初次遇见的顺序分组，同名的不同战役版本仍按距离选取。
 	for post in built:
 		var zone := Regions.region(post[0], false, false)
 		if not _by_region.has(zone):
-			_by_region[zone] = []
-		_by_region[zone].append(post)
+			_by_region[zone] = {}
+		var pool: Dictionary = _by_region[zone]
+		for id in post[1]:
+			var title: String = db.generals[id].name
+			if not pool.has(title):
+				pool[title] = []
+			pool[title].append([post[0], id, post[2]])
 	_sites = built
 	return _sites
 
@@ -73,21 +90,27 @@ static func serving(army, id: int) -> bool:
 # 船上仍用水军兵表，旧将则取船所在的地界。洞窟传入进洞处的大地图坐标。
 # 区内任意可遇敌格的名单相同。距离只用于同一武将的多个战役版本择一，不限制出现范围。
 static func regional(army, at: Vector2i) -> Array:
-	if _sites.is_empty():
-		sites(army.db)
+	sites(army.db)
 	var zone := Regions.region(at, false, false)
-	var found := {}
-	for post in _by_region.get(zone, []):
-		var distance: int = (post[0] - at).length_squared()
-		for id in post[1]:
-			var name: String = army.who(id)
-			if found.has(name) and found[name].distance <= distance:
-				continue
-			found[name] = {"id": id, "chapter": post[2], "distance": distance}
-	if not found.is_empty():
-		for key in army.state.members:
-			found.erase(army.who(int(key)))
-	return found.values()
+	if not _by_region.has(zone):
+		return []
+	# 名册随招降、解雇和读档改变。只删本次抽选的同名条目，不修改地区索引。
+	var available: Dictionary = _by_region[zone].duplicate()
+	for key in army.state.members:
+		available.erase(army.who(int(key)))
+		if available.is_empty():
+			return []
+	var choices := []
+	for versions in available.values():
+		var best: Array = versions[0]
+		var distance: int = (best[0] - at).length_squared()
+		for i in range(1, versions.size()):
+			var next_distance: int = (versions[i][0] - at).length_squared()
+			if next_distance < distance:
+				best = versions[i]
+				distance = next_distance
+		choices.append({"id": best[1], "chapter": best[2], "distance": distance})
+	return choices
 
 
 # 一代后期：领队 1/2，之后每位 1/4。杂兵一旦入列，后排仍按当地兵种生成。
@@ -97,6 +120,8 @@ static func mix(army, area: Dictionary, team: Array, roll: int) -> Array:
 		return team
 	var base_hp := int(team[0].max_hp)
 	var choices := regional(army, area.old_battle)
+	if choices.is_empty():
+		return team
 	var rng := RandomNumberGenerator.new()
 	rng.seed = roll
 	for i in team.size():
@@ -130,6 +155,7 @@ static func growth(army, id: int) -> int:
 	var raw: Dictionary = army.officer(id)
 	if raw.army >= 128:
 		return raw.army & 127
+	_use_database(army.db)
 	if _classes.has(id):
 		return _classes[id]
 	var rank := 0

@@ -186,11 +186,7 @@ func withdraw(group: Array):
 			occupied[path[i]] = wait + i * STRIDE
 		walk.depart(actor, steps.left(path.size() - 1), wait, SPEED, 1)
 		wait += 4
-	walk.active = not walk.paths.is_empty()
-	if walk.active:
-		wu.walking = true
-		ui.change(ui.Mode.APPROACH)
-	host.refresh()
+	wu.play_resident_walk()
 
 
 func end_confession():

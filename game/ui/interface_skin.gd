@@ -10,6 +10,7 @@ const GOLD := Color("f8da9d")
 const RULE := Color("575659")
 const RED := Color("ff9888")
 const INK_EDGE := Color("15122599")
+const SINGLE_LABEL := [Vector2.ZERO]
 var ui
 var army
 var s: Dictionary
@@ -67,11 +68,13 @@ func draw_label(
 	color := WHITE,
 	align := 0,
 	offset_y := 0,
-	visible_count := -1
+	visible_count := -1,
+	offsets := SINGLE_LABEL,
+	edge := INK_EDGE
 ):
 	if label.is_empty() or visible_count == 0:
 		return
-	y = page_y(y)
+	# 描边和正文共用一次测量。各偏移仍分别对齐到物理像素，零偏移绘制正文。
 	var type_scale := maxf(choice_scale, minf(row_spacing, 1.25))
 	# 按全文确定字号，避免长句逐字显示时中途缩放。
 	var ink := label if visible_count < 0 else label.left(visible_count)
@@ -81,18 +84,26 @@ func draw_label(
 		var points := clampi(
 			floori(pt * w / maxf(1., system_font.get_string_size(label, 0, -1, pt).x)), 1, pt
 		)
-		var baseline := roundf(y + (system_font.get_ascent(points) - system_font.get_descent(points)) * .5)
-		ui.draw_string(system_font, Vector2(x, baseline + offset_y), ink, align, w, points, color)
+		var center := (system_font.get_ascent(points) - system_font.get_descent(points)) * .5
+		for d: Vector2 in offsets:
+			var baseline := roundf(page_y(y + d.y) + center) + offset_y
+			var tint := color if d == Vector2.ZERO else edge
+			ui.draw_string(system_font, Vector2(x + d.x, baseline), ink, align, w, points, tint)
 		return
 	var ratio: float = ui.get_global_transform().get_scale().x
 	var view: Vector2 = ui.get_viewport_rect().size
 	var run := chinese.pixel_run(
 		PackedStringArray([label]), w, ratio, roundi(Chinese.BODY * type_scale), view.x <= view.y * 1.6
 	)
-	var top := roundf((y + offset_y - run.points * run.scale * .5) * ratio) / ratio
-	var left := roundf((x + (w - run.width) * align * .5) * ratio) / ratio
-	ui.draw_set_transform(Vector2(left, top), 0, Vector2.ONE * run.scale)
-	ui.draw_string(run.font, Vector2(0, run.font.get_ascent(run.points)), ink, 0, -1, run.points, color)
+	var origin := Vector2(0, run.font.get_ascent(run.points))
+	var spacing := (w - run.width) * align * .5
+	var half_height := run.points * run.scale * .5
+	var scale := Vector2.ONE * run.scale
+	for d: Vector2 in offsets:
+		var top := roundf((page_y(y + d.y) + offset_y - half_height) * ratio) / ratio
+		var left := roundf((x + d.x + spacing) * ratio) / ratio
+		ui.draw_set_transform(Vector2(left, top), 0, scale)
+		ui.draw_string(run.font, origin, ink, 0, -1, run.points, color if d == Vector2.ZERO else edge)
 	ui.draw_set_transform(Vector2.ZERO)
 
 
