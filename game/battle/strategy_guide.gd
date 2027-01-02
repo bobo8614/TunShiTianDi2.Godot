@@ -98,7 +98,7 @@ static func preview(b, caster: Dictionary, k: int, unit: Dictionary) -> Dictiona
 		return result(1., "兵力已满" if v.hp==v.max_hp else "在场必成")
 	if b.battle_blocks_spell(k):
 		return result(0., "此战禁用")
-	if k==35 and v.id in b.jp.noKill:
+	if k==35 and b.assassination_immune(v.id, v.side):
 		return result(0., "不可暗杀")
 	if k==43 and b.fixed>=0:
 		return result(0., "此战不可撤离")

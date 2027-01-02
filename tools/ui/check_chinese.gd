@@ -171,6 +171,14 @@ func _pixel_layout(chinese: Chinese):
 	for lang in [Chinese.SIMPLIFIED, Chinese.TRADITIONAL]:
 		chinese.select(lang)
 		var lines := PackedStringArray([chinese.display("兵力上限"), chinese.display("张郃")])
+		# 全高清窗口扣除系统边框时，战斗读数不应从 48 像素骤降到 32。
+		for height in [720, 900, 1061, 1079, 1080]:
+			var ratio: float = height / 720.
+			var battle := chinese.pixel_run(lines, 128., ratio, Chinese.BODY, true)
+			var pixels := roundi(battle.points * battle.scale * ratio)
+			check(pixels == floori(Chinese.BODY * ratio + .0001), lang + " battle height " + str(height))
+			if height in [720, 1080]:
+				check(battle.font == chinese.pixel_font(), lang + " integer battle pixels")
 		for factor in [1., 768. / 720., 1.25, 1016. / 720., 1.5, 1179. / 720., 2., 3.]:
 			var run := chinese.pixel_run(lines, 128., factor)
 			if Chinese._phone and not is_equal_approx(factor * 2., roundf(factor * 2.)):

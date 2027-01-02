@@ -456,8 +456,9 @@ func run():
 			output = arg.trim_prefix("--output=")
 		if arg == "--every":
 			every = true
-	if not output.is_empty():
-		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(output))
+	if not output.is_empty() and not await preload("res://tools/support/full_hd_capture.gd").prepare(root, output):
+		quit(1)
+		return
 	var cases: Dictionary = Army.integers(
 		JSON.parse_string(FileAccess.get_file_as_string("res://tools/fixtures/combat-scenes.json"))
 	)

@@ -55,7 +55,7 @@ func run():
 		enter(22, 8, "3A")
 		visit(231)
 		if begin_fight("06"):
-			check(field.fight.sides[1].size() == 4 and not deployed("lu"), "陆逊去西市")
+			check(field.fight.sides[1].size() == 5 and not deployed("lu") and deployed("ci"), "陆逊去西市，太史慈回殿接防")
 			finish_fight("06")
 	finish()
 

@@ -40,6 +40,7 @@ var plans := {}
 var queue := []
 var fixed := RANDOM_ENCOUNTER
 var round_no := 1
+var _round_magic := Callable()
 enum Opening { NORMAL, ALLIES, ENEMIES, RUSH, PURSUIT }
 var initiative_bonus := false
 var jieting_steps := 0
@@ -202,6 +203,10 @@ func start(party: Army, group: int, land: int, area: Dictionary = {}, wave: Dict
 		near_water = wave.near_water
 		near_trees = wave.near_trees
 		set_form(1, wave.form)
+	# 新一轮可在选择指令前查看敌方部将。普通战斗不继承上一场的换计规则。
+	_round_magic = wave.get("round_magic", Callable())
+	if _round_magic.is_valid():
+		_round_magic.call(self)
 	# 赤壁、追击回合末还有剧情，残兵为零也要让过场继续。
 	if live(1).is_empty() and group != 29:
 		ended = "win"
@@ -296,7 +301,8 @@ func _deploy_enemies(group: int, roster: Array) -> void:
 		# 保留原战位顺序，追击战按槽位交接残兵。古城 16 号事件由地图对白处理。
 		sides[1].append(enemy)
 		# $28:970C 清空五个敌军谋略槽。神将、追击、樊城、诱敌和赵范伏击皆如此。
-		enemy.sp = 0 if group in [14, 29, 30, 31, 40, 44, 48] else enemy.enemyTP
+		enemy.max_sp = 0 if group in [14, 29, 30, 31, 40, 44, 48] else enemy.enemyTP
+		enemy.sp = enemy.max_sp
 
 
 func _restore_pursuit_troops(group: int) -> void:
@@ -473,6 +479,14 @@ func eligible(spell_id: int, side := 0) -> bool:
 
 func enough_members(spell_id: int, count: int) -> bool:
 	return spell_id < 22 or spell_id > 30 or count == 5
+
+
+# 只在敌方的实际出场阵位中找招魂目标。
+func fallen_enemy() -> Dictionary:
+	for unit in sides[1]:
+		if not fielded(unit):
+			return unit
+	return {}
 
 
 # 白马坡的伏将优先攻击颜良、文丑，仍由 strike 判定命中、会心和伤害。
@@ -810,14 +824,21 @@ func hit_threshold(spell_id: int, iq: int, def_iq: int, attack_form: int, defens
 	return rate
 
 
+# 免暗杀名单只保护当前敌军。书信入队、战后招降或解雇均不改武将表。
+func assassination_immune(target_id: int, target_side: int) -> bool:
+	return target_side == 1 and target_id in jp.noKill
+
+
+# 原卡数值对照没有阵营字段，按敌将核对。实战总是传入目标当前的阵营。
 func hit_result(
-	spell_id: int, rate: int, iq: int, target_id: int, coin: int, roll: int, kill_roll: int
+	spell_id: int, rate: int, iq: int, target_id: int, coin: int, roll: int, kill_roll: int,
+	target_side := 1
 ) -> bool:
 	if spell_id in rules.halfHit and coin:
 		return false
 	if roll >= rate:
 		return false
-	return spell_id != 35 or (kill_roll < iq and target_id not in jp.noKill)
+	return spell_id != 35 or (kill_roll < iq and not assassination_immune(target_id, target_side))
 
 
 func succeeds(caster: Dictionary, target: Dictionary, spell_id: int) -> bool:
@@ -827,7 +848,7 @@ func succeeds(caster: Dictionary, target: Dictionary, spell_id: int) -> bool:
 	if not rate:
 		return false
 	var rolls := strategy_rolls(spell_id, rate)
-	return hit_result(spell_id, rate, caster.iq, target.id, rolls.x, rolls.y, rolls.z)
+	return hit_result(spell_id, rate, caster.iq, target.id, rolls.x, rolls.y, rolls.z, target.side)
 
 
 func strategy_rolls(spell_id: int, _rate: int) -> Vector3i:
@@ -1513,6 +1534,8 @@ func _finish_round() -> bool:
 	else:
 		end_effects()
 	round_no += 1
+	if _round_magic.is_valid():
+		_round_magic.call(self)
 	if playback.restoring or not playback.lapses.is_empty():
 		showing_expiry = true
 		playback.expired(self)

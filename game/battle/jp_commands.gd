@@ -44,6 +44,8 @@ static func spell(battle, actor: Dictionary) -> int:
 		return 0
 	var kind := family(battle.jp, actor.hp, actor.max_hp, battle.rand(16), battle.near_water, battle.near_trees, battle.live(1).size())
 	var spell_id := pick(battle.army, actor.enemyMagic, kind, battle.rand(6) if kind >= 4 else 0, actor.sp)
+	if spell_id == 52 and (battle.fallen_enemy().is_empty() or battle.buffs[0].has(33)):
+		return 0
 	return admit(battle, actor, spell_id)
 
 
@@ -84,7 +86,9 @@ static func choose(battle, actor: Dictionary) -> Dictionary:
 		target = ambush(actor.id, battle.live(0), target)
 	if not spell_id:
 		return battle.choice("hit", target)
-	if battle.rules.enemyTarget[spell_id] == 1:
+	if spell_id == 52:
+		target = battle.fallen_enemy()
+	elif battle.rules.enemyTarget[spell_id] == 1:
 		var slot: int = battle.rand(5) if spell_id == 30 or battle.rand(2) else actor.slot
 		target = battle.sides[1][slot] if slot < battle.sides[1].size() and battle.fielded(battle.sides[1][slot]) else actor
 	if spell_id <= 20 and not target.is_empty() and battle.rand(2):

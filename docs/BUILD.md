@@ -68,10 +68,14 @@ godot --headless --path . --script res://tools/story/check_wu_yiling.gd
 godot --headless --path . --script res://tools/story/check_wu_shiting.gd
 godot --headless --path . --script res://tools/story/check_wu_departures.gd
 godot --headless --path . --script res://tools/story/check_wu_trial.gd
+godot --headless --path . --script res://tools/story/check_wu_inquest.gd
 godot --headless --path . --script res://tools/story/check_wu_quests.gd
 godot --headless --path . --script res://tools/story/check_wu_gifts.gd
 godot --headless --path . --script res://tools/battle/check_wu_battles.gd
+godot --headless --path . --script res://tools/battle/check_wu_tactics.gd
 ```
+
+`check_wu_campaign` 走不查案的主线，`check_wu_trial` 和 `check_wu_inquest` 分别覆盖先取印、先听夜船的路线，以及听审、拒绝对证和旧档重读。`check_wu_tactics` 核对每战的计策、四种行宫编组、解策、于吉换计和招魂扣费。剧情流程测试用受控胜负推进，另用 `check_wu_battles` 按战斗队列实算回合。
 
 `check_wu_enlistment.gd` 校验七区远近地点的武将名单、水陆编队、信武将离队、重名排除、招降付费、兵力成长、智力学习表和大名册存读。带图形窗口可加 `-- --output=目录` 查看陆战、招降和甲板画面。
 

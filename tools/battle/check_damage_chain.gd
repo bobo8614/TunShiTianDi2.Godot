@@ -162,7 +162,12 @@ func cast(row: Array):
 	for i in 3:
 		if draws[i] >= 0:
 			compare("spell roll " + str(i), dice[i], draws[i], a)
-	compare("spell hit", b.succeeds(u, v, k), row[2], a)
+	var expected_hit: bool = row[2]
+	if k == 35 and v.side == 0 and v.id in b.jp.noKill:
+		# 原卡不分阵营，继续核对原记录。我方只要通过三次判定即可命中，未掷的骰为 -1。
+		compare("FC assassination", b.hit_result(k, rate, u.iq, v.id, dice.x, dice.y, dice.z), row[2], a)
+		expected_hit = draws[0] == 0 and draws[1] >= 0 and draws[1] < rate and draws[2] >= 0 and draws[2] < u.iq
+	compare("spell hit", b.succeeds(u, v, k), expected_hit, a)
 	if row[3].is_empty():
 		return
 	var expected: Array = row[3]

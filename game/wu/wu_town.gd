@@ -46,15 +46,22 @@ func hint(code: String) -> String:
 		if progress.water == Water.CHANNEL:
 			return "东南民居借船"
 		return "向烽卒报信" if progress.has("watch") and not progress.has("alarm") else "查白衣客"
+	if code == "42" and progress.has("inquest") and not progress.has("06"):
+		if not progress.has("01"):
+			return "夷陵查渡牌"
+		if not progress.has("verified"):
+			return "江夏查簿或徐州寻印"
 	if code == "26" and not Stage.convoy(progress) and not progress.has("06"):
 		return wu.shiting.hint()
 	if code == "37":
 		if not progress.has("06"):
-			return "北桥入殿或东村护粮"
+			return "过北桥入行宫" if Stage.convoy(progress) else "北桥入殿或东村护粮"
 		if wu.between:
 			return "池东寻于吉"
 		if not progress.has("07B"):
 			return "西市找补网人" if progress.clues else "问送水人或掌灯人"
+	if code == "3A" and not progress.has("06"):
+		return "与孙权当面对证" if Stage.can_testify(progress) else "入殿劝孙权归汉"
 	return ""
 
 
@@ -96,7 +103,9 @@ func populate(code: String):
 				continue
 			if p.actor == 209 and code == "37" and not progress.has("06"):
 				continue
-			if code == "37" and p.actor == 211 and progress.has("06"):
+			if code == "38" and p.actor == 217 and (progress.has("05") or progress.has("06")):
+				person(217, original_cell(217), "留守")
+			elif code == "37" and p.actor == 211 and progress.has("06"):
 				person(211, POND if wu.between else original_cell(211), "于吉" if progress.clues else "补网人")
 			else:
 				person(p.actor, Vector2i(p.xy[0], p.xy[1]), p.who)
@@ -230,19 +239,33 @@ func talk(id: int) -> bool:
 	var code: String = ui.campaign.code
 	var key := room_key()
 	if code == "9A" and id == 479:
-		wu.quote("军士｜洛阳西北，过荥阳关就是孟津渡。")
+		if progress.has("06"):
+			wu.quote("军士｜陛下还在殿上，\n正等丞相复命。")
+		elif progress.has("05"):
+			wu.quote("军士｜柴桑城门已开。\n过北桥便是孙权的行宫。")
+		else:
+			wu.quote("军士｜出洛阳往西北，\n过荥阳关就是孟津渡。\n船早就备好了。")
 		return true
 	if key in HOMES and id == HOMES[key][0]:
 		resident(HOMES[key][2])
 		return true
 	if code == "50" and id == 353:
-		wu.quote("江夏主簿｜值宿簿已封存。再有人来问，请他去洛阳。" if progress.has("06") else "江夏主簿｜西门换防那夜，三名弓手都挂着孙家的腰牌。")
-		return true
-	if code == "37" and id == 213:
-		wu.quote("守桥人｜过北桥便是行宫。")
+		if progress.has("trial"):
+			wu.quote("江夏主簿｜案卷已封好，\n由鲁大夫派人送往洛阳。")
+		elif progress.has("06"):
+			wu.quote("江夏主簿｜从前汉船、吴船\n分列两册。丞相请看，\n今日只用这一本。")
+		elif progress.has("inquest") and progress.has("03") and not progress.has("verified"):
+			wu.inquest.verify("江夏主簿")
+		elif progress.has("inquest"):
+			wu.quote("江夏主簿｜" + wu.inquest.lead())
+		else:
+			wu.quote("江夏主簿｜这一册记的是过渡粮船。朱笔勾去的，都是今日已放行的。")
 		return true
 	if code == "37" and progress.has("06"):
 		market(id)
+		return true
+	if code == "37" and id == 213:
+		wu.quote("守桥人｜吴侯就在北桥那头的行宫里。军士留步，丞相请过桥。")
 		return true
 	if code == "3A":
 		palace(id)
@@ -250,60 +273,72 @@ func talk(id: int) -> bool:
 	if code == "42":
 		if id == 269:
 			wu.speak(
-				[["白衣客", "米袋封了口。客官，万万拆不得。"]],
-				func(): wu.ask("挑开米袋？", func(): wu.engage("02"), func(): wu.quote(wu.chapter("02").no))
+				[["白衣客", "客官，北边来的好米，\n分文不取！只求借城里几条船。"], ["军士", "咦？米袋落地，\n怎么有金铁之声？"]],
+				func(): wu.ask(wu.chapter("02").prompt, func(): wu.engage("02"), func(): wu.quote(wu.chapter("02").no))
 			)
 			return true
 		if id == 270:
-			family()
+			wu.inquest.boatman()
 			return true
 		if id == 273 and not progress.has("02") and not progress.has("06"):
 			if progress.has("watch"):
 				progress.alarm = true
-				wu.quote("烽卒｜我认得这只袖口。白衣人一拔刀，我就起烽火。咱们先出手！")
+				wu.quote("烽卒｜白衣黑袖口！\n我认得了。你们去查米袋，\n我举火为号，咱们先出手！")
 			else:
-				wu.quote("烽卒｜卖米的都穿着白衣。西北角那户渔家认得他们。")
+				wu.quote("烽卒｜衙前多了好些穿白衣的。\n西北角有户渔家，\n朝夕在江上，或许认得。")
 			return true
 	if code == "41" and id in [262, 263, 265]:
 		wu.quote(_yiling(id))
 		return true
 	if code == "37" and id in [210, 211, 212]:
-		var count := Stage.convoy(progress)
 		match id:
 			210:
-				wu.quote("伙计｜粮车到了。陆都督正挽着袖子卸米呢！" if count else "伙计｜锅烧热了，就差夹石那批米。城东村的车夫等着人去接应。")
+				if Stage.convoy(progress):
+					wu.quote("伙计｜粮车到了！\n陆都督叫我把药锅也腾出来，\n先给孩子们煮粥。")
+				elif progress.has("ST"):
+					wu.quote("伙计｜夹石道堵了。\n快去城东村西口，\n车夫还守着那几车米呢！")
+				else:
+					wu.quote("伙计｜有米过了夹石才进得了城。出南门往东走，村里有人接应么？")
 			211:
-				wu.quote("补网人｜人有了米，还要有水。你听，井底连回声也没有。")
+				wu.quote("补网人｜将军若过北桥，烦你瞧一眼池塘。上月水还齐腰，今日只到脚背啦。")
 			212:
-				wu.quote(
-					(
-						"鲁肃｜证人都在，我陪你上殿。"
-						if count and Stage.evidence(progress)
-						else "鲁肃｜夷陵有木牌，南郡有船家，江夏和冀州能验印。还得护住粮车。"
-					)
-				)
+				if progress.has("inquest"):
+					wu.quote("掌灯人｜" + ("船家和父老都在西市等着。过北桥去，请鲁大夫领他们上殿吧。" if Stage.can_testify(progress) else "北桥那头，鲁大夫在殿中等着。船家的事，问他便知。"))
+				elif progress.has("banquet"):
+					wu.quote("掌灯人｜鲁大夫从江夏归来，\n连佩剑都没带。\n昨夜他一直在劝吴侯。")
+				else:
+					wu.quote("掌灯人｜江风这样大，\n行宫里的灯还亮着。\n周都督一夜没有出来。")
 		return true
 	if code == "38" and id in [214, 215, 216, 217]:
 		match id:
 			214:
 				if wu.voyage.blockade():
-					wu.quote("船夫｜见了火船往东划，芦苇渡能上岸。")
+					wu.quote("船夫｜黄盖挡住了柴桑渡。从火船北面往东划，到芦苇渡向右靠岸，便绕过去了。")
+				elif progress.has("04"):
+					wu.quote("船夫｜火船散了。\n明早头一班船，\n满载江夏的鱼，送往柴桑！")
 				else:
-					wu.quote("船夫｜柴桑渡开了。明早的头班船，满载江夏的鱼。")
+					wu.quote("船夫｜柴桑城开了，\n吴军也把封江的船撤了。")
 			215:
-				wu.quote("渔翁｜我用竹竿探过，芦苇边上有条水道，够走一条船。")
+				wu.quote("渔翁｜那年赤壁火起，\n我在江上救起过一个北方兵。\n他连水也不会凫。")
 			216:
-				wu.quote("侍者｜鲁大夫散席前，特意叮嘱我留下那把酒壶。")
+				wu.quote("侍者｜鲁大夫临走还嘱咐我，\n把窗边那张酒案留下。" if progress.has("banquet") else "侍者｜城头的弓手撤了。\n我总算可以出来开门做生意了。")
 			217:
 				if progress.has("06"):
-					wu.quote("鲁肃｜西门那夜的事，终于有个交代了。")
+					wu.quote("留守｜上游送来的第一道令，\n便是叫我们拆去水栅。")
+				elif progress.has("05"):
+					wu.quote("留守｜鲁大夫已回柴桑。\n若要见他，\n去北桥那头的行宫吧。")
 				elif progress.has("banquet"):
-					wu.quote("鲁肃｜酒已喝过。柴桑殿上，我绝不向你拔刀。")
+					wu.quote("鲁肃｜酒已喝过。纵在柴桑相见，\n肃也决不拔刀。")
 				else:
-					wu.quote("鲁肃｜我留下这本簿子，就为等个敢去问孙权的人。")
+					wu.quote("鲁肃｜江夏既失，肃无话可说。\n只求丞相把城里的粮留给百姓。")
 		return true
 	if code == "42" and id in [268, 273]:
-		wu.quote("门卒｜北门外通樊城，南门往西去夷陵。" if id == 268 else "烽卒｜如今点这盏灯，只为让夜船看见岸。")
+		if id == 268:
+			wu.quote("门卒｜从北门出去是樊城渡。\n要去夷陵，就出城向西走。")
+		elif progress.has("02") and not progress.has("06"):
+			wu.quote("烽卒｜桥边那位婆婆老往江边跑。她说起儿子，话到嘴边又咽下去了。")
+		else:
+			wu.quote("烽卒｜往日举火为号，\n叫军船快来。\n如今我守这盏灯，等的是渔船。")
 		return true
 	return false
 
@@ -312,18 +347,22 @@ func _yiling(id: int) -> String:
 	var soaked: bool = progress.water == Water.FLOODED
 	var fought: bool = progress.has("01")
 	if id == 265:
-		return "渡卒｜去夷陵北面的渡口，朝水按确定就能上船。"
+		return "渡卒｜渡口在夷陵北面。\n城东那片是内湖，\n船开不到江上去。"
 	if id == 263:
 		if fought:
-			return "伤兵｜火箭落进湿柴里，只冒了两缕烟。" if soaked else "伤兵｜活着出来的弟兄，胡子都烧焦了。"
-		return "伤兵｜我的伤快好了。明日就能下地。" if progress.has("06") else "伤兵｜我是在南街摔的。石板上全是油。"
+			if progress.has("inquest") and not progress.has("06"):
+				return "伤兵｜那箱渡牌是我扛出来的。\n谁想几片破木头，\n竟能派上大用场！"
+			return "伤兵｜那支火箭插在我脚边。\n滋的一声，灭了！" if soaked else "伤兵｜我把同袍背出来，\n他还笑我，\n说我两撇胡子只剩下一撇了。"
+		return "伤兵｜大夫说，\n再过两天便能回乡了。" if progress.has("06") else "伤兵｜南街的石板滑得很。\n我摔了一跤，这才闻出是油。"
 	if fought:
-		return "樵夫｜好在放了水，整条街都保住了。" if soaked else "樵夫｜房梁烧了，再上山砍几根就是。人回来就好。"
+		if soaked:
+			return "樵夫｜幸亏守渠人放了水，\n整条街都保住了！" if progress.has("water_boats") else "樵夫｜幸亏那场雨，\n屋顶上的茅草一根也没烧。"
+		return "樵夫｜房梁烧了，\n上山再砍几根便是。\n人都回来了就好。"
 	if progress.has("06"):
-		return "樵夫｜吴兵撤走了。留下的柴，够全街过冬。"
+		return "樵夫｜吴兵撤走了。\n留下的柴，够全街过冬。"
 	if soaked:
 		return "樵夫｜连最底下那层柴都湿透了。陆逊还在城东湖边。"
-	return "樵夫｜陆逊在城东湖边。南街满是油柴，东南民居能开渠。"
+	return "樵夫｜陆逊就在城东湖边。昨天吴兵买了我一山的干柴，全堆在南街！你去东南问问守渠人。"
 
 
 func resident(job: String):
@@ -333,36 +372,36 @@ func resident(job: String):
 				wu.quote("老水工｜明年开春，我还想把这条沟往田边再挖三尺。")
 				return
 			if progress.water == Water.FLOODED:
-				wu.quote("老水工｜水漫过南街了。这回不怕火箭。")
+				wu.quote("老水工｜水漫过南街了。\n这回不怕火箭。")
 				return
 			if progress.water == Water.BOATS:
-				wu.quote("老水工｜水船到了，去东南那户人家开闸。")
+				wu.quote("老水工｜水船到了，\n去东南那户人家开闸。")
 				return
 			if progress.water == Water.CHANNEL:
-				wu.quote("老水工｜东南民居能开闸。孔明有六甲天书，去城东见陆逊时就能求雨。")
+				wu.quote("老水工｜去东南找守渠人吧。\n若有六甲天书，\n孔明先生也可在城东求雨。")
 				return
 			progress.water = Water.CHANNEL
-			wu.speak([["老水工", "南街柴垛下有暗渠。灌满水，就不怕火。"], ["老水工", "守渠人住东南。孔明有六甲天书，到城东就能求雨。也可去南郡东南借水船。"]])
+			wu.speak([["老水工", "我年轻时挖过一条\n暗渠，正从南街的柴垛下头过。\n若能灌满水……"], ["老水工", "去南郡东南找船匠借水船，再叫夷陵东南的守渠人开闸。若有六甲天书，在城东求雨也成。"]])
 		"boats":
 			if progress.has("01") or progress.has("06"):
-				wu.quote("船匠｜这批水船原是运粮的。旱了三个月，如今水比米贵。")
+				wu.quote("船匠｜听说柴桑落了透雨！\n这批水船又能运粮了。" if progress.has("07B") else "船匠｜这批水船原是运粮的。\n江东闹旱，如今水比米还金贵。")
 			elif progress.water == Water.FLOODED:
-				wu.quote("船匠｜听说夷陵的渠里已经有水了。")
+				wu.quote("船匠｜夷陵的暗渠已经进水啦！")
 			elif progress.water in [Water.NONE, Water.CHANNEL]:
 				progress.water = Water.BOATS
-				wu.quote("船匠｜我叫儿子们把水船撑到夷陵。你去东南民居，叫守渠人开闸！")
+				wu.quote("船匠｜我叫儿子们把水船\n撑到夷陵。你去东南民居，\n叫守渠人开闸！")
 			else:
 				wu.quote("船匠｜水船早就开往夷陵了。")
 		"sluice":
 			sluice()
 		"watch":
 			if progress.has("02") or progress.has("06"):
-				wu.quote("渔妇｜烽台亮了。夜里回来的船，看得见岸了。")
+				wu.quote("渔妇｜那班白衣人走了。\n你去问问城里那位婆婆吧，\n她家的船，早年常往江东跑。" if not progress.has("06") else "渔妇｜汉家也好，吴地也好，\n卖鱼的早市总是一处。")
 			elif progress.has("alarm"):
-				wu.quote("渔妇｜烽卒已守在灯旁。去衙前查那袋米吧。")
+				wu.quote("渔妇｜烽卒已守在灯旁。\n去衙前查那袋米吧。")
 			else:
 				progress.watch = true
-				wu.quote("渔妇｜白衣客袖口缝着黑线。快告诉城里的烽卒！")
+				wu.quote("渔妇｜那人分明是吴营的水兵！白衣遮得住铠甲，袖口那道黑线却还在。快告诉烽卒！")
 
 
 # 葫芦谷可以不读天书就取胜。只查现有天书和孔明，沿用队伍的剧情道具查找规则。
@@ -377,7 +416,7 @@ func can_pray() -> bool:
 
 func sluice():
 	if progress.has("01") or progress.has("06") or progress.water == Water.FLOODED:
-		wu.quote("守渠人｜渠水漫进了柴垛。连我脚上的鞋都湿透了。" if progress.water == Water.FLOODED else "守渠人｜今年先把渠清一清。来年稻田也用得上。")
+		wu.quote("守渠人｜渠水漫进了柴垛。\n连我脚上的鞋都湿透了。" if progress.water == Water.FLOODED else "守渠人｜今年先把渠清一清。\n来年稻田也用得上。")
 	elif progress.water == Water.BOATS:
 		wu.ask("开闸引水，浸透南街油柴？", flood.bind(false))
 	elif can_pray():
@@ -389,76 +428,90 @@ func sluice():
 
 func flood(book: bool, after_rain := Callable()):
 	progress.water = Water.FLOODED
+	if not book:
+		progress.water_boats = true
 	host.sfx.play(0x34 if book else host.sfx.TRAVEL)
 	if after_rain.is_valid():
-		wu.speak([["军士", "雨下来了！南街的柴垛全湿透了！"]], after_rain)
+		wu.speak([["军士", "雨下来了！\n南街的柴垛全湿透了！"]], after_rain)
 		return
 	wu.speak(
 		[
-			["诸葛亮", "六甲天书在此。开闸，接雨！"] if book else ["船匠", "船已排成一线。拔掉木塞，开闸！"],
+			["诸葛亮", "六甲天书在此。开闸，接雨！"] if book else ["船匠", "船已排成一线。\n拔掉木塞，开闸！"],
 			["守渠人", "水从柴垛底下漫出来了！这回去城东迎陆逊，放不着火了。"]
 		]
 	)
 
 
-func family():
-	if progress.has("06"):
-		if not progress.has("family"):
-			progress.family = true
-			wu.speak([["老妪", "昨夜听见门闩响，我还骂呢，谁大半夜的来敲门。"], ["老妪", "一开门，是他爷儿俩。船家说，往后头一网鱼，给将军留着。"]])
-		else:
-			wu.quote("老妪｜又要出船了。这次他爹掌舵，儿子撒网。")
-	elif progress.has("05"):
-		wu.quote("老妪｜儿子托人报了平安。等他回来，我给他炖鱼。")
-	elif progress.has("02"):
-		wu.quote("老妪｜见到火船，向东划到芦苇渡再上岸。" if wu.voyage.blockade() else "老妪｜江面平静了。我儿子还在柴桑吗？")
-	else:
-		wu.quote("老妪｜寿字船是我家的。衙前那卖米的人，昨夜来翻过我儿的箱子。")
-
-
 func palace(id: int):
-	var peace_now: bool = progress.has("06")
+	var settled: bool = progress.has("06")
+	var fed := Stage.convoy(progress)
 	match id:
 		231:
-			if Stage.convoy(progress) and Stage.evidence(progress):
+			if settled:
+				return
+			if Stage.can_testify(progress):
 				wu.speak(
-					[["孙权", "船上几句口供，也能定孤的罪？"], ["鲁肃", "木牌与凭据俱在。运粮的人也到了。"]],
-					func(): wu.ask("请江东父老上殿对证？", trial, func(): wu.challenge("06"))
+					[
+						["鲁肃", "主公，今日西市开仓，\n带粮进城的父老都来了。\n他们愿陪一位老人上殿。"],
+						["孙权", "什么人？"],
+						["诸葛亮", "当年孙策将军出猎前夜，\n在西门撑船的人。"]
+					],
+					func(): wu.ask("请船家与江东父老上殿对证？", trial, _parley)
 				)
 			else:
-				wu.speak([["孙权", "孤的印在这里。想拿就拔剑！"]], func(): wu.challenge("06"))
+				_parley()
 		232:
 			if progress.has("trial"):
-				wu.quote("周瑜｜我会亲自去洛阳，听仲谋把话说完。")
-			elif peace_now:
-				wu.quote("周瑜｜我把那柄剑，送回伯符墓前了。")
+				wu.quote("周瑜｜我与伯符同年，\n自幼相交。他的事，\n公瑾要亲自到洛阳作证。")
+			elif settled:
+				wu.quote("周瑜｜吴侯的剑已入鞘了。丞相，\n且容公瑾送他最后一程。")
 			else:
-				wu.quote("周瑜｜我只想听仲谋亲口说，那天出了什么事。")
+				wu.quote("周瑜｜赤壁那夜，你在岸上，我在船头。若那时有人说你我终有一战，瑜断然不信。")
 		233:
-			if peace_now:
-				wu.quote("鲁肃｜案卷已送往洛阳。西门那一页，谁也改不了。")
-			elif not progress.has("01"):
-				wu.quote("鲁肃｜要让群臣信服，先取回陆逊手里的木牌。他在夷陵城东。")
-			elif not progress.has("02"):
-				wu.quote("鲁肃｜去南郡找那位老妪。她家的船，吴兵找了十几年。")
-			elif not Stage.evidence(progress):
-				wu.quote("鲁肃｜印信还需查验。江夏的簿子、冀州的旧牒，都能作证。")
-			elif not Stage.convoy(progress):
-				wu.quote("鲁肃｜粮车还在城东村。护住车队，百姓才肯来作证。")
+			if progress.has("trial"):
+				wu.quote("鲁肃｜案卷已封。渡牌、手令和证词，\n一并随船送往洛阳。")
+			elif settled:
+				wu.quote("鲁肃｜吴侯最后那道撤兵令，\n已传到六郡。今夜，\n汉船吴船可以同泊一处了。")
+			elif progress.has("inquest"):
+				wu.inquest.ask_su()
+			elif progress.has("banquet"):
+				wu.quote("鲁肃｜当日江夏席上，一言为定。\n肃决不拔刀。只是殿前宿卫，\n也各有他们的忠义。")
+			elif not fed:
+				wu.quote("鲁肃｜城东村有三百辆粮车。\n若丞相肯解西市之急，\n陆逊必先去护粮。")
 			else:
-				wu.quote("鲁肃｜人证物证都齐了。请吴侯当面对质吧。")
+				wu.quote("鲁肃｜西市有了米，守城的人总算放下心来。若能劝得吴侯回心转意，该有多好。")
 		234:
-			if peace_now:
-				wu.quote("吕蒙｜封米袋的短刀，我已交给了南郡的烽卒。")
+			if settled and progress.has("02"):
+				wu.quote("吕蒙｜那把藏在米袋里的短刀，\n我已交给了南郡的烽卒。")
+			elif settled:
+				wu.quote("吕蒙｜白衣军都已撤回。\n船工的名册也烧了，\n往后不再强征。")
+			elif progress.has("02"):
+				wu.quote("吕蒙｜南郡失手，蒙无话可说。\n只是今日再战，\n丞相休要把我当作卖米的！")
 			else:
-				wu.quote("吕蒙｜当兵的奉令行事。可那孩子问我，他犯了什么罪？")
+				wu.quote("吕蒙｜汉军来得好快！\n南郡的伏兵还没动手，\n丞相已到柴桑了。")
 		235:
-			if Stage.convoy(progress):
-				wu.quote("陆逊｜我守西市去。粮车不能再出事了。")
-			elif peace_now:
-				wu.quote("陆逊｜此后再走夷陵，只运粮，不运油柴。")
+			if fed:
+				wu.quote("陆逊｜粮车已进西市。\n请恕逊先去安顿百姓，\n护驾自有宿卫诸将。")
+			elif settled:
+				wu.quote("陆逊｜汉吴两军都撤了，夹石道已通。\n我这就派人去接粮车。")
+			elif progress.has("01") and progress.water == Water.FLOODED:
+				wu.quote("陆逊｜夷陵一场火，\n倒叫丞相先用水破了。\n陆逊输得心服。")
+			elif progress.has("01"):
+				wu.quote("陆逊｜夷陵那把火没拦住汉军，\n倒烧了百姓的屋子。\n此事是我之过。")
 			else:
-				wu.quote("陆逊｜西市场上的百姓，比我还怕这场仗。")
+				wu.quote("陆逊｜我在夷陵备下的兵马，\n竟没能绊住丞相。\n今日只好在这里相候了。")
+
+
+func _parley():
+	wu.speak(
+		[
+			["孙权", "孤早有回书。\n你我各守一岸，\n岂不两全？"],
+			["诸葛亮", "吴侯可知，\n南郡有多少人在江东撑船，\n柴桑有多少人靠荆州的米过活？"],
+			["诸葛亮", "陛下有诏，江东官吏各安其职，\n将士愿归田者，悉听自便。\n请吴侯解剑归汉。"],
+			["孙权", "这柄剑，父兄传到孤手里。\n孤若不战而降，\n何以见江东父老！"]
+		],
+		func(): wu.challenge("06")
+	)
 
 
 func trial():
@@ -476,16 +529,16 @@ func peace():
 func market(id: int):
 	if id == 211:
 		if progress.has("07B"):
-			wu.quote("于吉｜雨来得正好。听听那边，米在锅里响了。")
+			wu.quote("于吉｜雨来得正好。听听那边，\n米在锅里响了。")
 		elif wu.between:
 			wu.ask("迎战雨中五影？", func(): wu.engage("07B"))
 		elif progress.clues:
 			wu.speak(wu.chapter("07A").intro, func(): wu.challenge("07A"))
 		else:
-			wu.quote("补网人｜送水人和掌灯人都见过异象。问一个便知。")
+			wu.quote("补网人｜小老儿也想讨口水喝。\n劳你问问送水人，\n或是北桥边那个掌灯的。")
 		return
 	var bit: int = {210: 1, 212: 2}.get(id, 0)
-	if bit and not progress.has("07B") and (progress.clues & bit) == 0:
+	if bit and not progress.has("07A") and (progress.clues & bit) == 0:
 		progress.clues |= bit
 		var row: Array = wu.chapter("07A").points.filter(func(p): return p.actor == id)
 		wu.speak(
@@ -497,21 +550,23 @@ func market(id: int):
 		return
 	match id:
 		209:
-			wu.quote("门吏｜西市往北就是行宫。")
+			wu.quote("门吏｜西市往北便是行宫。\n回洛阳复命，须出南门去渡口。")
+		213:
+			wu.quote("老军｜我替吴侯守了半辈子桥。\n北面便是行宫，\n今日你们只管过去。")
 		210:
 			if progress.has("07B"):
-				wu.quote("送水人｜满满一缸！我可有力气挑水了。")
+				wu.quote("送水人｜这回不用我挑水了。\n雨要是再下一阵，\n我得回家补屋顶去！")
 			elif wu.between:
-				wu.quote("送水人｜老人捧着碗，往池塘东边去了。")
+				wu.quote("送水人｜老人捧着碗，\n往池塘东边去了。")
 			else:
-				wu.quote("送水人｜去西市找补网人吧。他也许还记得我。")
+				wu.quote("送水人｜去西市找补网人吧。\n他也许还记得我。")
 		212:
 			if progress.has("07B"):
-				wu.quote("掌灯人｜灯灭了，雨落了。今晚倒能睡个好觉。")
+				wu.quote("掌灯人｜雨把灯浇灭了。\n孩子们笑着闹着，\n偏不让我再点。")
 			elif wu.between:
-				wu.quote("掌灯人｜水面上有五个影子。快到池东去！")
+				wu.quote("掌灯人｜水面上有五个影子。\n快到池东去！")
 			else:
-				wu.quote("掌灯人｜那四个影子，全跟着西市的补网人。")
+				wu.quote("掌灯人｜那四个影子，\n全跟着西市的补网人。")
 
 
 func start_rain():

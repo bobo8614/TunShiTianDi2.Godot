@@ -30,12 +30,12 @@ func populate(code: String):
 		var at: Vector2i = Vector2i(8, 5) if key == "28/25/33" else wu.town.original_cell(slot)
 		_place(slot, at, tenant[1])
 	elif key == "18/22/8":
-		_place(353, wu.town.original_cell(58), "守城军士｜出门前，要添些随身的药吗？")
+		_place(353, wu.town.original_cell(58), "守城军士｜出门前，\n要添些随身的药吗？")
 	elif wu.active:
 		if key == "10/16/8" and not wu.progress.has("06"):
 			wu.town.person(353, wu.town.original_cell(89), "书佐")
 		elif key == "4C/6/8":
-			_place(353, wu.town.original_cell(463), "督运官｜栈道刚修过，运粮的车好走多了。")
+			_place(353, wu.town.original_cell(463), "督运官｜栈道刚修过，\n运粮的车好走多了。")
 		elif _needs_host(key) and host.people.active.is_empty():
 			var job: Array = QUEST_HOMES[key]
 			var at := Vector2i(6, 4) if code == "14" else Vector2i(8, 5)
@@ -104,16 +104,16 @@ func talk(id: int) -> bool:
 		if wu.voyage.blockade():
 			wu.quote("卑弥呼｜黄盖的船要听鼓声才动。你若先截住西边的鼓船，他拿什么号令全军？")
 		else:
-			wu.quote("卑弥呼｜江上不再有战鼓，渔船又能出海了。")
+			wu.quote("卑弥呼｜江上不再有战鼓，\n渔船又能出海了。")
 		return true
 	if code == "10" and id in [66, 67] and 2 in ui.field.s.order:
-		wu.quote("军士｜原来这就是关将军，今日总算见到了！" if id == 66 else "老人｜我年轻时听过白马坡的故事。没想到还能见到关公。")
+		wu.quote("军士｜原来这就是关将军，\n今日总算见到了！" if id == 66 else "老人｜我年轻时听过白马坡的故事。没想到还能见到关公。")
 		return true
 	if code == "1C" and id == 112 and ui.field.s.found.has("247,561"):
-		wu.quote("居民｜那枚兵符，我亲眼看见陈矫藏在座前的。")
+		wu.quote("居民｜那枚兵符，\n我亲眼看见陈矫藏在座前的。")
 		return true
 	if code == "4A" and id == 324 and ui.field.s.members.has("15"):
-		wu.quote("居民｜先生明明好端端地在这儿。落凤坡那些传闻，真叫人糊涂。")
+		wu.quote("居民｜先生明明好端端地\n在这儿。落凤坡那些传闻，\n真叫人糊涂。")
 		return true
 	if ITEM_SELLERS.get(wu.town.room_key(), -1) == id:
 		if actor.data.has("postwar"):
@@ -138,11 +138,21 @@ func talk(id: int) -> bool:
 	var line: String = cast.postwar.get(code, {}).get(str(id), "")
 	if line.is_empty():
 		return false
-	# 同一槽位会随入城、破贼、举兵变换台词。完整通关档已有合适复谈时保留原文。
-	if (code == "8C" and id >= 414) or (code == "39" and id in [226, 227, 229]):
-		var old: int = ui.campaign.resident_dialogue.select(ui.campaign, id, false)
-		if old in [0x182, 0x5d4, 0x5d5, 0x5de, 0x7a5, 0x7a6, 0x7a7, 0x7a8, 0x7a9]:
-			return false
+	# 旧通关档仍会选到洛阳大团圆的临时台词。这里只在平魏后的居民表内接续新军情。
+	if code == "8C" and id == 415 and wu.progress.has("06"):
+		line = "我家三代替人写关牒。本以为要改行了，谁知托我写家书的人，竟排到了街口！"
+	elif code == "8C" and id == 413 and wu.progress.has("06"):
+		line = "今日孟津靠了两条江东来的船。一船茶，一船回乡的老兵。"
+	elif code == "39" and id == 227 and wu.progress.has("reunion"):
+		line = "今日又抹去了两个名字。你瞧，那孩子还踮着脚，把他娘的名字也抹掉啦。"
+	elif code == "4B" and id in [329, 331] and wu.progress.has("shipment"):
+		line = "三道闸都开了。我还头一回见这么大的船过河坝！" if id == 329 else "南街那小子开闸有本事，我家这屋顶，却还得等他回来补。"
+	elif code == "4C" and id == 339 and wu.progress.has("shipment"):
+		line = "涪水来的那批军械，早已点交给督运官了。"
+	elif code == "02" and id == 20 and wu.progress.has("06"):
+		line = "青州来的老卒找着他哥哥了。俩老头一见面，抱在一块儿哭。"
+	elif code == "10" and id == 70 and (not wu.active or wu.progress.has("06")):
+		line = "当年魏军留下的关牒、文书，早送去洛阳了。现在进城只管走。"
 	ui.talking = -1
 	ui.open_pages(line)
 	return true

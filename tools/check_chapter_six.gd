@@ -412,6 +412,26 @@ func check_wang_ping():
 		pages()
 
 
+func check_sluice_panel():
+	var original: Image = preload("res://assets/world/sluice.png")
+	var panel: Image = app._sluice_panel(original)
+	check(panel.get_size() == Vector2i(16, 16), "one door tile")
+	# 原门每种颜色对应一种新色，所有栅格和铜钉的像素位置都应原样保留。
+	var palette := {}
+	for y in 16:
+		for x in 16:
+			var before := original.get_pixel(x, y + 4)
+			var after := panel.get_pixel(x, y)
+			if not palette.has(before):
+				check(not palette.values().has(after) and before != after, "distinct wood palette")
+				palette[before] = after
+			check(before.a == after.a and palette[before] == after, "original door pattern")
+	if app.paper.visible:
+		var door: Sprite2D = app.sluice_door
+		var sill := door.position + Vector2.DOWN * 8. * door.scale.y
+		check(sill.is_equal_approx(app.paper.project(Vector2(41.5, 21))), "door rests on threshold")
+
+
 func flow():
 	# 最后一份旧章节进度，从会盟后的新野街道出发。
 	inject([2, 3, 7, 9, 11, 12], 99)
@@ -806,6 +826,7 @@ func flow():
 	no()
 	check(c.roster.carries(0x7c) and not f.s.flags.has("dam_key"), "keep key on refusal")
 	check(app.sluice_door != null and app.sluice_door.visible, "door still closed after refusal")
+	check_sluice_panel()
 	key(KEY_Z)
 	yes()
 	check(

@@ -104,6 +104,15 @@ func run():
 		battle.start(army, group, 0)
 		for u in battle.sides[1]:
 			audit(u)
+			check(u.max_sp == u.sp, "initial strategy points " + str(group))
+	battle.start(army, 14, 0)
+	check(battle.sides[1][0].max_sp == 0, "scripted zero strategy points")
+	battle.start(army, 123, 0)
+	var sima: Dictionary = battle.sides[1][0]
+	battle.magic(sima, sima, 32)
+	check(sima.sp == 310 - army.db.rules.enemySP[32] and sima.max_sp == 310, "strategy cost preserves maximum")
+	battle._apply_strategy(battle.sides[0][0], sima, 44)
+	check(sima.sp == 310 - army.db.rules.enemySP[32] - 20 and sima.max_sp == 310, "draining points preserves maximum")
 	check(army.state == before, "battle initialization changed party inventory or members")
 	for id in range(1, 251):
 		if not army.officer(id).is_empty():
@@ -175,8 +184,13 @@ func screenshots():
 		field.fight.start(field.army, row[1], 0)
 		field.battle_root()
 		field.combat_command(3)
-		field.current.pos += row[2]
-		field.accept()
+		if field.fight.duel():
+			# 单挑禁用部将指令。只在截图用例中直接打开黄忠的资料页。
+			check(field.current.id == "battle", "duel keeps inspect disabled")
+			field._inspect_unit(field.fight.sides[1][row[2]])
+		else:
+			field.current.pos += row[2]
+			field.accept()
 		check(
 			field.current.id == "inspect" and field.current.extra.units[field.current.pos].id == row[3],
 			"inspect " + str(row)

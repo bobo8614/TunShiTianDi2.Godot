@@ -305,11 +305,9 @@ func run():
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--output="):
 			output = arg.trim_prefix("--output=")
-	if not output.is_empty():
-		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(output))
-		root.size = Vector2i(1920, 1080)
-		await RenderingServer.frame_post_draw
-		check(root.get_texture().get_size() == Vector2(1920, 1080), "1080p viewport")
+	if not output.is_empty() and not await preload("res://tools/support/full_hd_capture.gd").prepare(root, output):
+		quit(1)
+		return
 	host = load("res://game/main.tscn").instantiate()
 	host.get_node("Music").settings_path = ""
 	root.add_child(host)

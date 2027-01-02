@@ -40,7 +40,7 @@ static func pixel_scale(ratio: float) -> float:
 
 
 func pixel_run(
-	lines: PackedStringArray, room: float, ratio: float, body := BODY, handheld := false
+	lines: PackedStringArray, room: float, ratio: float, body := BODY, preserve_height := false
 ) -> PixelRun:
 	# 同一行或同一页只选一次字号。窄列和小屏直接用同一套轮廓按屏幕像素平滑栅格化。
 	var run := PixelRun.new()
@@ -49,10 +49,10 @@ func pixel_run(
 	run.scale = 1.
 	run.measure(lines)
 	var dot := pixel_scale(ratio)
-	# 1080 方屏上 45 像素正文向下取整倍数会缩到 32。差距超过一成时
+	# 窗口略低于 1080p 时，战斗文字向下取整倍数会从 48 像素缩到 32。差距超过一成时
 	# 使用同一份字形的平滑栅格，原本能整倍显示的字号仍保持清晰像素。
 	# 手机横屏的安全区不一定是 360 的整数倍。整倍时保留点阵，其余高度按真实像素排字。
-	var fits_grid := is_equal_approx(dot, float(BODY) / GRID) if _phone else (not handheld or dot >= .9 * BODY / GRID)
+	var fits_grid := is_equal_approx(dot, float(BODY) / GRID) if _phone else (not preserve_height or dot >= .9 * BODY / GRID)
 	if ratio >= 1. and body == BODY and fits_grid and run.width * dot <= room + .0001:
 		run.scale = dot
 		run.width *= dot

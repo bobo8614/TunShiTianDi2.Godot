@@ -44,7 +44,7 @@ func prepare():
 		names[officers[key].name] = key
 	# 按首次出场排序。五个于吉阵位只登记一人，计策合并各场实际使用的种类。
 	for wave in waves.values():
-		for row in wave.units:
+		for row in wave.units + wave.get("reserves", []):
 			var key: String = row.id
 			if key in companies:
 				continue
@@ -56,6 +56,11 @@ func prepare():
 			for skill in row.enemyMagic:
 				if skill and not skill in skills:
 					skills.append(skill)
+			# 图鉴保留全部可能的招式，部将页只看当前回合的六格。
+			for group in row.get("draws", []):
+				for skill in group:
+					if not skill in skills:
+						skills.append(skill)
 
 
 func image(key: String, pose: String) -> Image:
@@ -125,6 +130,25 @@ func collected(key: String, army) -> Dictionary:
 	return unit
 
 
+# 于吉本体每轮从四组各取一计，余下两格固定解策、招魂。独立抽选，不挪用命中和行动顺序的掷骰。
+static func _draw_magic(fight, groups: Array, rng: RandomNumberGenerator):
+	var master: Dictionary = fight.sides[1][0]
+	if not fight.fielded(master):
+		return
+	# 生门只在开场布阵时选一次。换计不会挪动玩家已试出的生门。
+	if fight.round_no == 1 and fight.buffs[1].form == 9:
+		fight.buffs[1].gate = rng.randi_range(0, fight.sides[1].size() - 1)
+	var spells: Array = master.enemyMagic.duplicate()
+	for i in groups.size():
+		var options: Array = groups[i]
+		spells[i] = options[rng.randi_range(0, options.size() - 1)]
+	if spells == master.enemyMagic:
+		# 第一组有多种选择，保证相邻两轮不整套重复。
+		var options: Array = groups.front()
+		spells[0] = options[(options.find(spells[0]) + 1) % options.size()]
+	master.enemyMagic = spells
+
+
 func deploy(fight, party, key: String, absent := []):
 	var wave: Dictionary = waves[key]
 	var setup := {
@@ -137,9 +161,16 @@ func deploy(fight, party, key: String, absent := []):
 		setup.siege = wave.siege
 	elif wave.has("defense"):
 		setup.defense = wave.defense
-	for row in wave.units:
+	# 宫殿有宿卫接防，城门与南郡的截援仍然减少守军。补位保持阵中的原席次。
+	var reserves: Array = wave.get("reserves", [])
+	var called := 0
+	for original in wave.units:
+		var row: Dictionary = original
 		if row.id in absent:
-			continue
+			if called == reserves.size():
+				continue
+			row = reserves[called]
+			called += 1
 		var unit: Dictionary
 		if companies.has(row.id):
 			# 队长带原版骑兵、弓手或水军。兵种没有武将头像和个人图鉴。
@@ -153,6 +184,10 @@ func deploy(fight, party, key: String, absent := []):
 		unit.name = row.name
 		unit.enemyTP = row.enemyTP
 		unit.enemyMagic = row.enemyMagic.duplicate()
+		if row.has("draws"):
+			var rng := RandomNumberGenerator.new()
+			rng.seed = party.rng.state ^ 0x5907
+			setup.round_magic = _draw_magic.bind(row.draws, rng)
 		setup.units.append(unit)
 	# 守军不足五人时，与普通战斗一样不能维持原来的阵法。
 	if setup.units.size() < 5:

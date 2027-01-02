@@ -31,6 +31,33 @@ func button(code: JoyButton):
 		app._input(event)
 
 
+# 同一个柜台只切换光标和问话。选人、确认和返回时，商品及队伍面板应保持原位。
+func purchase_layout():
+	var steps := [
+		[KEY_Z, "members"], [KEY_X, "offers"],
+		[KEY_Z, "members"], [KEY_Z, "confirm"], [KEY_X, "members"], [KEY_X, "offers"]
+	]
+	for shop in [0x49, 0x4e]:
+		open_shop(5000, shop)
+		var view := Vector2(1280, 960)
+		var width: float = field.paint.page_width(field, view)
+		check(width == 1120., "keep 4:3 offer size")
+		var rendered := DisplayServer.get_name() != "headless"
+		var original := Transform2D.IDENTITY
+		if rendered:
+			await RenderingServer.frame_post_draw
+			original = field.get_global_transform_with_canvas()
+		for step in steps:
+			key(step[0])
+			var label := "%s %s" % [field.pages[0].title, step[1]]
+			check(field.current.id == step[1], "purchase step " + label)
+			check(field.paint.page_width(field, view) == width, "4:3 counter width " + label)
+			if rendered:
+				await RenderingServer.frame_post_draw
+				check(field.get_global_transform_with_canvas().is_equal_approx(original), "steady counter " + label)
+		check(field.s.gold == 5000, "back without paying")
+
+
 func rapid_keys():
 	open_shop()
 	for i in 7:
@@ -292,6 +319,7 @@ func run():
 	field.virtual_buttons = false
 	field.pixel = true
 	field.chinese.select("hans")
+	await purchase_layout()
 	await rapid_keys()
 	await limits()
 	equipment()

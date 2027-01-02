@@ -23,6 +23,7 @@ var bar_source: Image
 ## 资料页在方屏上展开行距。只调整坐标，头像与字形始终等比。
 var row_spacing := 1.
 var choice_scale := 1.
+var preserve_text_height := false
 
 
 func page_y(y: float) -> float:
@@ -93,7 +94,7 @@ func draw_label(
 	var ratio: float = ui.get_global_transform().get_scale().x
 	var view: Vector2 = ui.get_viewport_rect().size
 	var run := chinese.pixel_run(
-		PackedStringArray([label]), w, ratio, roundi(Chinese.BODY * type_scale), view.x <= view.y * 1.6
+		PackedStringArray([label]), w, ratio, roundi(Chinese.BODY * type_scale), preserve_text_height or view.x <= view.y * 1.6
 	)
 	var origin := Vector2(0, run.font.get_ascent(run.points))
 	var spacing := (w - run.width) * align * .5

@@ -256,7 +256,7 @@ func chance(v: Dictionary, k: int) -> float:
 	if k in b.rules.halfHit:
 		p *= 0.5
 	if k == 35:
-		p *= 0.0 if v.id in b.jp.noKill else actor.iq / 256.0
+		p *= 0.0 if b.assassination_immune(v.id, v.side) else actor.iq / 256.0
 	return p
 
 
@@ -350,8 +350,19 @@ func stratagem(k: int):
 			# 一轮能击倒多将时先保住全军，避免反复仅救回一个即将再度倒下的目标。
 			if own.form != 9:
 				value = 30.0 + 10.0 * foes.size() + 110.0 * b.enemy_squad.weapons + 490.0 * exposure
+		33:
+			# 东征中有将领会免策。依据已受的计策和现有防护判断，不读取我方待执行指令。
+			if can_cast:
+				value = 112.0 + 145.0 * b.enemy_squad.spells + 80.0 * disruption
+				if own.has(31):
+					value -= 36.0
 		34:
 			value = dispel_value()
+			# 吴军看到免策已生效，按仍在场、能用计的同袍数估计解策的收益。
+			if other.has(33) and b.sides[1].any(func(unit): return unit.has("wu_id")):
+				for ally in allies:
+					if ally.sp > 0 and not b.controlled(ally):
+						value += 44.
 		44:
 			if can_cast and b.army.state.spent <= 235:
 				value = 68.0
@@ -372,6 +383,12 @@ func stratagem(k: int):
 		50:
 			if own.form not in [8, 9] and not own.has(32):
 				value = 22.0 + 95.0 * b.enemy_squad.weapons + 165.0 * exposure
+		52:
+			var fallen: Dictionary = b.fallen_enemy()
+			if not fallen.is_empty():
+				# 一次招魂可恢复一个行动位；有多人倒下时，更应优先补齐。
+				consider(340.0 + 30.0 * (5 - allies.size()), fallen, k)
+			return
 		35, 36, 37, 38, 39:
 			for v in foes:
 				if neutralized(v) or (k != 35 and b.controlled(v)):

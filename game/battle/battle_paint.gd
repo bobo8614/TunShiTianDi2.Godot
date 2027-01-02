@@ -20,11 +20,15 @@ const DOCK_H = 162
 const ALL_TARGETS := Rect2(1125, DOCK_Y, 135, 75)
 const PORTRAIT_SIZE := 156.
 const REPORT_STEP := 38.
-const DAMAGE_INK := Color("ff5252")
+const DAMAGE_INK := Color("cd241f")
+const DAMAGE_LIGHT := Color("fff1b2")
+const DAMAGE_EDGE := Color("300a15")
 const TAUNT_INK := Color("ff9166")
 const WARD_INK := Color("87e9ff")
 const REFLECT_INK := Color("ffdf75")
-const RECOVERY_INK := Color("53ed82")
+const RECOVERY_INK := Color("0e9446")
+const RECOVERY_LIGHT := Color("ccffcb")
+const RECOVERY_EDGE := Color("082218")
 const DialogueMetrics = preload("res://game/ui/dialogue_metrics.gd")
 const TextSpeed = preload("res://game/ui/text_speed.gd")
 const TermInk = preload("res://game/ui/term_ink.gd")
@@ -39,7 +43,6 @@ var _dialogue_scale := 1.
 var _dialogue_origin := Vector2.ZERO
 var _dialogue_ratio := 0.
 var _dialogue_x := 0.
-var _dialogue_handheld := false
 var _report_text := ""
 var _report_language := ""
 var _report_story := false
@@ -84,7 +87,11 @@ const NUMBER_LABEL := [
 	Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2),
 	Vector2(-2, -2), Vector2(2, -2), Vector2(-2, 2), Vector2(2, 2), Vector2.ZERO
 ]
-const NUMBER_MARGIN := 35 # 半个武将格、受击偏移和描边
+const NUMBER_OUTLINE := [
+	Vector2(-3, -2), Vector2(-3, 2), Vector2(3, -2), Vector2(3, 2),
+	Vector2(-2, -3), Vector2(2, -3), Vector2(-2, 3), Vector2(2, 3), Vector2.ZERO
+]
+const NUMBER_MARGIN := 38 # 半个武将格、受击偏移和描边
 const RUSH_HOLD := .16
 
 
@@ -394,13 +401,9 @@ func _mark_effect(view: BattleFrame, combat, unit: Dictionary, slot: int, x: int
 		view.hits |= 1 << slot
 
 
-# y 是对应武将头顶。以单次命中为起点，不开新计时器，也不推迟下一击。
-static func number_height(delta: int, progress: float) -> float:
+# 只有免策、未命中等提示文字起落，伤害和恢复数值保持在武将身前。
+static func notice_height(progress: float) -> float:
 	var t := clampf(progress, 0., 1.)
-	if delta > 0:
-		return 6. + 41. * (1. - (1. - t) * (1. - .45 * t))
-	if delta == 0:
-		return 15.
 	# 前四成弹到顶点，落下后保留一次短促触地回弹。
 	var flight := t / .8 if t < .8 else (t - .8) / .2
 	var peak := 32. if t < .8 else 6.
@@ -449,6 +452,15 @@ func _draw_numbers(view: BattleFrame) -> void:
 		if age >= 0. and age < RUSH_HOLD and not (view.fresh & row_mask):
 			view.visible_numbers |= 1 << slot
 	var stage = ui.ui.battlefield
+	# 单体贴近目标。群体只看本次有反馈的武将，每侧取其中最靠前的一人排成一列。
+	var left := 0
+	var right := 1280
+	for row in BATTLE_SLOTS_PER_SIDE:
+		if view.visible_numbers & (1 << row):
+			left = maxi(left, view.numbers[row].center + NUMBER_MARGIN)
+		var foe := row + BATTLE_SLOTS_PER_SIDE
+		if view.visible_numbers & (1 << foe):
+			right = mini(right, view.numbers[foe].center - NUMBER_MARGIN)
 	for slot in view.numbers.size():
 		if not (view.visible_numbers & (1 << slot)):
 			continue
@@ -457,16 +469,18 @@ func _draw_numbers(view: BattleFrame) -> void:
 		var opposite := slot - BATTLE_SLOTS_PER_SIDE if enemy else slot + BATTLE_SLOTS_PER_SIDE
 		var age: float = ui.clock - entry.last_seen
 		var direction := -1 if enemy else 1
-		var edge := entry.center + direction * NUMBER_MARGIN
+		var edge := right if enemy else left
 		var room := 124
 		if (view.occupied | view.visible_numbers) & (1 << opposite):
-			var gap := (view.numbers[opposite].center - entry.center) * direction - 2 * NUMBER_MARGIN
+			# 对面出手只限制可用宽度，保持我方左对齐、敌方右对齐。
+			var gap := (view.numbers[opposite].center - edge) * direction - NUMBER_MARGIN
 			if view.visible_numbers & (1 << opposite):
-				gap = (gap - 8) / 2
+				gap = mini(gap, (right - left - 8) / 2)
 			room = clampi(gap, 1, room)
 		var middle: int = stage.row_y(slot % BATTLE_SLOTS_PER_SIDE) + 24 - stage.head_extra / 2
-		var arc := number_height(-1 if entry.notice else entry.delta, entry.progress)
-		var height := middle + (18. - arc) * .5
+		var height := float(middle)
+		if entry.notice:
+			height += (18. - notice_height(entry.progress)) * .5
 		var opacity := 1. - smoothstep(RUSH_HOLD * .65, RUSH_HOLD, age)
 		if entry.delta > 0 and not ui.on_front_line:
 			opacity = 1. - smoothstep(.78, 1., entry.progress)
@@ -474,20 +488,27 @@ func _draw_numbers(view: BattleFrame) -> void:
 
 
 func _draw_damage_number(x: int, height: float, room: int, align: int, entry: BattleNumber, opacity: float):
-	var delta := entry.delta
 	var notice := entry.notice
-	var number := notice if notice else ("+" if delta > 0 else "") + str(absi(delta))
-	var number_ink := RECOVERY_INK if delta > 0 else (DAMAGE_INK if delta < 0 else WHITE)
+	if notice.is_empty():
+		# 明亮字芯、红绿内边和深色外沿都使用同一套原字形，明暗地形上均可辨认正负号。
+		var heal := entry.delta > 0
+		var digits := ("+" if heal else "-") + str(absi(entry.delta))
+		var ink := Color(RECOVERY_INK if heal else DAMAGE_INK, opacity)
+		var light := Color(RECOVERY_LIGHT if heal else DAMAGE_LIGHT, opacity)
+		var shadow := Color(RECOVERY_EDGE if heal else DAMAGE_EDGE, opacity)
+		draw_label(x, height, room, digits, 27, ink, align, 0, -1, NUMBER_OUTLINE, shadow)
+		draw_label(x, height, room, digits, 27, light, align, 0, -1, HD_LABEL, ink)
+		return
+	var number_ink := WHITE
 	if notice in ["防御", "免击", "免策", "减策", "八卦", "烟遁"]:
 		number_ink = WARD_INK
 	elif notice in ["嘲骂", "伪退", "心乱", "离间", "疑心", "叛离", "缚杀", "解阵"]:
 		number_ink = TAUNT_INK
 	elif notice in ["解策", "恢复", "策返"]:
 		number_ink = REFLECT_INK
-	# 在浅色水面和火光前保留一格深色轮廓，红字与绿色加号都用原字库。
 	number_ink.a = opacity
 	var edge := Color(.07, .04, .09, opacity)
-	draw_label(x, height, room, chinese.display(number), 26, number_ink, align, 0, -1, NUMBER_LABEL, edge)
+	draw_label(x, height, room, chinese.display(notice), 26, number_ink, align, 0, -1, NUMBER_LABEL, edge)
 
 
 # 全军状态每侧只画一次。阵眼继续保密，全部使用原战斗字号。
@@ -676,15 +697,12 @@ func draw_dialogue_rows(rows: PackedStringArray, visible_count := -1, offset_x :
 	var ratio: float = ui.ui.screen.scale.x
 	var density := minf(ratio, 1.)
 	var points := PIXEL_SIZE if ui.pixel else maxi(1, roundi(30. * density))
-	var handheld: bool = ui.ui.battlefield.span <= 1152.
 	if (
 		_dialogue_font != font
 		or rows != _dialogue_rows
 		or _dialogue_ratio != ratio
 		or _dialogue_x != offset_x
-		or handheld != _dialogue_handheld
 	):
-		_dialogue_handheld = handheld
 		_dialogue_x = offset_x
 		_dialogue_ratio = ratio
 		_dialogue_font = font
@@ -692,7 +710,7 @@ func draw_dialogue_rows(rows: PackedStringArray, visible_count := -1, offset_x :
 		_dialogue_page = terms.page(rows)
 		var measure := _dialogue_page.measure
 		_dialogue_run = (
-			chinese.pixel_run(measure, DialogueMetrics.CONTENT_WIDTH, ratio, Chinese.BODY, handheld)
+			chinese.pixel_run(measure, DialogueMetrics.CONTENT_WIDTH, ratio, Chinese.BODY, true)
 			if ui.pixel
 			else null
 		)

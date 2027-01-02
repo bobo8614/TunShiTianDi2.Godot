@@ -15,6 +15,16 @@ class Meter:
 	extends "res://game/ui/field_paint.gd"
 	var observed := {}
 	var errors := []
+	var columns := {}
+	var nearest := {}
+
+	func _draw_numbers(view: BattleFrame) -> void:
+		columns.clear()
+		nearest.clear()
+		super._draw_numbers(view)
+		for gap in nearest.values():
+			if gap < 35 or gap > 42:
+				errors.append(["too far from front target", gap])
 
 	func _draw_damage_number(x: int, y: float, room: int, align: int, entry: BattleNumber, alpha: float):
 		var stage = ui.ui.battlefield
@@ -25,9 +35,18 @@ class Meter:
 		var left_edge := left.position.x + left.pivot_offset.x + 24.
 		var right_edge := right.position.x + right.pivot_offset.x - 24.
 		var kind := entry.notice if entry.notice else ("heal" if entry.delta > 0 else "hit")
+		var edge := x if align == 0 else x + room
+		var gap := (edge - entry.center) * (1 if slot < 5 else -1)
+		nearest[align] = mini(nearest.get(align, gap), gap)
+		if columns.has(align):
+			observed["column"] = true
+			if columns[align] != edge:
+				errors.append(["different columns", slot, columns[align], edge])
+		columns[align] = edge
 		if (left.visible and x < left_edge) or (right.visible and x + room > right_edge):
 			errors.append([kind, slot, x, room, left_edge, right_edge])
-		if align != (0 if slot < 5 else 2) or absf(y - (stage.row_y(row) + 24)) > 20.:
+		var middle: int = stage.row_y(row) + 24 - stage.head_extra / 2
+		if align != (0 if slot < 5 else 2) or absf(y - middle) > (12. if entry.notice else 0.):
 			errors.append([kind, slot, align, y])
 		observed[kind] = true
 		super._draw_damage_number(x, y, room, align, entry, alpha)
@@ -81,7 +100,7 @@ func action(healing: bool, twice: bool, rush: bool, capture: bool):
 	for side in b.sides:
 		for unit in side:
 			before.append(unit.hp)
-	var peaks := {}
+	var hits := {}
 	var healing_samples := 0
 	var start := frame
 	var first_tick: int = b.playback.change_at if healing else b.playback.swings[0][2]
@@ -102,9 +121,9 @@ func action(healing: bool, twice: bool, rush: bool, capture: bool):
 		await RenderingServer.frame_post_draw
 		var strike = stage.strike
 		if not healing and strike.damage > 0:
-			if not peaks.has(strike.index):
-				peaks[strike.index] = []
-			peaks[strike.index].append(Paint.number_height(-1, strike.number_progress))
+			if not hits.has(strike.index):
+				hits[strike.index] = []
+			hits[strike.index].append(strike.number_progress)
 		if healing and tick >= first_tick and tick < first_tick + 30:
 			healing_samples += 1
 		if recording:
@@ -125,11 +144,9 @@ func action(healing: bool, twice: bool, rush: bool, capture: bool):
 		check(changes.size() == 5 and changes.values().all(func(n): return n > 0), "five recoveries")
 		check(healing_samples > 0, "healing visible")
 	else:
-		check(peaks.size() == (2 if twice else 1), "one animation per hit")
-		for series: Array in peaks.values():
-			check(series.size() >= 2 and series.max() > 29., "rise on every hit")
-			if not rush:
-				check(series[0] < series.max() and series.back() < series.max(), "red digits settle")
+		check(hits.size() == (2 if twice else 1), "one animation per hit")
+		for series: Array in hits.values():
+			check(series.size() >= 2 and series.back() > series.front(), "damage visible over time")
 	print(
 		"NUMBERS heal=",
 		healing,
@@ -143,8 +160,8 @@ func action(healing: bool, twice: bool, rush: bool, capture: bool):
 		samples,
 		" changes=",
 		changes,
-		" arcs=",
-		peaks.size()
+		" hits=",
+		hits.size()
 	)
 
 
@@ -320,14 +337,14 @@ func run():
 	for option in OS.get_cmdline_user_args():
 		if option.begins_with("--output="):
 			output = option.trim_prefix("--output=")
-			DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(output))
+	if not output.is_empty() and not await preload("res://tools/support/full_hd_capture.gd").prepare(root, output):
+		quit(1)
+		return
 	AudioServer.set_bus_mute(0, true)
 	check(
 		Paint.DAMAGE_INK.r > Paint.DAMAGE_INK.g and Paint.RECOVERY_INK.g > Paint.RECOVERY_INK.r,
 		"red and green"
 	)
-	for i in 30:
-		check(Paint.number_height(1, i / 30.) < Paint.number_height(1, (i + 1) / 30.), "green rises")
 	host = load("res://game/main.tscn").instantiate()
 	host.get_node("Music").settings_path = ""
 	root.add_child(host)
@@ -364,8 +381,8 @@ func run():
 		await check_screen_shift("spell", speed[0], speed[1], 5)
 	for kind in ["group", "double", "reflected", "miss", "outgoing"]:
 		await check_screen_shift(kind)
-	check(ui.paint.errors.is_empty(), "clear of both units " + str(ui.paint.errors.slice(0, 3)))
-	for kind in ["hit", "heal", "未命中"]:
+	check(ui.paint.errors.is_empty(), "feedback placement " + str(ui.paint.errors.slice(0, 3)))
+	for kind in ["hit", "heal", "未命中", "column"]:
 		check(ui.paint.observed.has(kind), "render " + kind)
 	print("BATTLE NUMBERS ", frame, " captured frames, ", failures, " failures")
 	host.queue_free()

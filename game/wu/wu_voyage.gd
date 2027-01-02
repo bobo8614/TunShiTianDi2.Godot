@@ -170,13 +170,13 @@ func _cross_strait():
 # 行船相碰和面向船只按确认，都以接触的那艘船为准。取消后不保留先手。
 func hail(at: Vector2i):
 	if at == DRUM_SHIP:
-		wu.quote("军士｜西船上有鼓手！黄盖的火船都在等他下令。", _offer_raid)
+		wu.quote("军士｜丞相快看，\n西船上只有鼓手，没装薪柴！\n旁边两船都在等他的鼓声。", _offer_raid)
 	else:
 		wu.speak(wu.chapter("04").intro, func(): wu.challenge("04"))
 
 
 func _offer_raid():
-	wu.ask("抢在鼓响前截下号令船？", wu.engage.bind("04", true), wu.quote.bind("诸葛亮｜暂且退开，莫惊动鼓手。"))
+	wu.ask("抢在鼓响前截下号令船？", wu.engage.bind("04", true), wu.quote.bind("诸葛亮｜收桨，莫惊动鼓手。\n咱们还有芦苇渡那条路。"))
 
 
 func _new_ship(row: int) -> Sprite2D:

@@ -17,6 +17,7 @@ var enlist := preload("res://game/wu/enlistment.gd").new()
 var shiting := preload("res://game/wu/wu_shiting.gd").new()
 var voyage := preload("res://game/wu/wu_voyage.gd").new()
 var quests := preload("res://game/wu/wu_quests.gd").new()
+var inquest := preload("res://game/wu/wu_inquest.gd").new()
 var residents := preload("res://game/wu/wu_residents.gd").new()
 var town := preload("res://game/wu/wu_town.gd").new()
 var progress: Dictionary:
@@ -51,7 +52,7 @@ func setup(front):
 	ui = front
 	host = ui.host
 	field = ui.field
-	for part in [shiting, town, voyage, residents, quests, enlist]:
+	for part in [shiting, town, voyage, residents, quests, inquest, enlist]:
 		part.ui = front
 
 
@@ -87,7 +88,7 @@ func _invitation():
 				_depart,
 				func():
 					field.s.flags.deferred_wu = true
-					quote("刘备｜也好，先去整顿兵马。准备好了，来找朕或殿东的传令兵。")
+					quote("刘备｜先整军马也好。\n待卿准备妥当，再来见朕，\n或向殿东传令兵领诏。")
 			)
 	)
 
@@ -105,10 +106,13 @@ func _depart():
 	residents.populate(ui.campaign.code)
 	town.populate(ui.campaign.code)
 	host.refresh()
-	var orders := [["刘备", "关羽、张飞、关兴已交还守印。孔明须随军，其余将士可在编成所调遣。"]]
+	var orders := [
+		["刘备", "云长、翼德、关兴都交还了守印。孔明亲自领军，其余诸将，可到编成所调遣。"],
+		["诸葛亮", "传令三军，会于孟津！可先定夷陵、南郡，也可由江夏顺流而下，直取柴桑。"]
+	]
 	if released:
-		orders.append(["旁白", "受郑玄书信之邀的将士已辞行，随身行装已交还辎重。"])
-	orders.append(["军士", "洛阳西北，过荥阳关到孟津。只能在渡口上下船，沿途须自行掌舵。"])
+		orders.append(["旁白", "受郑玄书信之邀的将士已辞行，\n随身行装已交还辎重。"])
+	orders.append(["军士", "出洛阳往西北，\n过荥阳关便是孟津渡。\n沿途只在渡口停船，莫错过了。"])
 	speak(orders)
 
 
@@ -133,13 +137,17 @@ func talk(slot: int) -> bool:
 		return true
 	if code == "9A" and slot == 475:
 		if progress.has("06"):
-			ask("向陛下复命？", report_home, func(): quote("刘备｜沿江的事还没办完，就再去看看吧。"))
+			ask("向陛下复命？", report_home, func(): quote("刘备｜沿江的事还没办完，\n就再去看看吧。"))
+		elif progress.has("05"):
+			quote("刘备｜柴桑城门已开，\n朕在此等吴侯的回书。切记，\n降卒愿归者，毋得留难。")
+		elif progress.has("03"):
+			quote("刘备｜江夏既通，顺流便到柴桑。\n子敬是守信之人，\n遇事可同他商量。")
 		else:
-			quote("刘备｜把人救回来。若能让两军收刀，那就更好了。")
+			quote("刘备｜进兵江东，粮船也须一同东下。\n朕不愿先到柴桑的，尽是刀枪。")
 		return true
 	if code in ["00", "01"] and slot == town.LU_XUN:
 		if ui.campaign.ferry.canal.riding:
-			quote("渡卒｜陆逊就在岸边。请从夷陵渡上岸，再去找他。")
+			quote("渡卒｜陆逊就在岸边。\n请从夷陵渡上岸，再去找他。")
 		else:
 			lure()
 		return true
@@ -152,13 +160,22 @@ func talk(slot: int) -> bool:
 
 func _palace_guard(slot: int):
 	if progress.has("06"):
-		quote({476: "关羽｜江夏往来的商船，比兵船多了。", 477: "张飞｜天下太平了。大哥，这回总能喝两杯了吧！", 478: "关兴｜城东大路上，都是回乡的车马。"}[slot])
+		quote({
+			476: "关羽｜当年关某过五关，处处受阻。\n今后两岸百姓大可放心来往了。",
+			477: "张飞｜大哥，江东的捷报也到了！\n这回总该许俺开坛了吧！",
+			478: "关兴｜殿外那些人都是来打听的。他们只问一句，儿子哪天能回家。"
+		}[slot])
 	elif slot == 476:
-		quote("关羽｜子敬答应的事，从不食言。" if progress.has("banquet") else "关羽｜若要赴江夏之会，算关某一个。")
+		if progress.has("banquet"):
+			quote("关羽｜子敬既然许诺，必不食言。")
+		elif progress.has("03"):
+			quote("关羽｜江夏一开，\n柴桑便失了上游的屏障。")
+		else:
+			quote("关羽｜关某与子敬有旧。\n若去江夏赴会，算我一个。")
 	elif slot == 477:
-		quote("张飞｜东征还缺人手？去编成所说一声，俺就来！")
+		quote("张飞｜又要俺守家？\n去编成所把俺叫上，\n俺给你开路！")
 	else:
-		quote("关兴｜出城往西北，过荥阳关，再往北就是孟津渡。")
+		quote("关兴｜我已打听清楚。\n出城往西北过荥阳关，\n再往北就是孟津渡。")
 
 
 func report_home():
@@ -166,13 +183,23 @@ func report_home():
 	var rows: Array = cast.epilogue.duplicate(true)
 	var leader: String = field.army.speaker_name()
 	rows[0][1] = "诸位，都辛苦了！" if leader in ["", "刘备"] else rows[0][1].replace("{self}", leader)
-	var message := [["诸葛亮", "孙权已解剑听审，江东诸郡交还印绶。" if progress.has("trial") else "孙权已死，江东诸郡归附。"]]
+	var message := [["诸葛亮", "启奏陛下，江东六郡俱已归汉。\n臣奉上图籍、印绶。"]]
+	if progress.has("trial"):
+		message.append_array([
+			["诸葛亮", "孙权已解剑，随臣来洛阳听审。\n船家所说孙策遇刺之事，\n孙权也已当众招认。"],
+			["刘备", "交廷尉依法审理。\n此案止于有罪之人，\n不得株连孙氏家眷。"]
+		])
+	else:
+		message.append(["诸葛亮", "孙权已死。临终前，\n他亲口下令撤去江防，\n遣散戍卒。"])
+		if progress.has("inquest"):
+			message.append(["刘备", "孙策遇刺的旧案，仍交廷尉访查。那位船家肯出面，须护他一家周全。"])
+		message.append(["刘备", "朕本想请他到洛阳，\n再叙一叙赤壁之事……\n厚葬吴侯。"])
 	if Stage.convoy(progress):
-		message.append(["刘备", "三百辆车，一辆不少。好！"])
-	if progress.has("family"):
-		message.append(["军士", "南郡那家人送来一尾鱼，说是今年头一网。"])
+		message.append(["军士", "三百辆粮车，一辆不少。\n柴桑各处都开了粥棚。"])
 	if progress.has("07B"):
-		message.append(["军士", "柴桑来报，城里已落了透雨。"])
+		message.append(["军士", "柴桑来报，连日透雨，\n百姓已在下田插秧了！"])
+	if progress.has("family"):
+		message.append(["诸葛亮", "还有一尾鱼，是南郡船家\n送给臣的。臣借花献佛，\n今晚请陛下尝尝。"])
 	speak(message + rows, func(): ui.ending.start())
 
 
@@ -188,7 +215,7 @@ func objective() -> String:
 		var at_start: bool = code in ["9A", "8C", "1B"]
 		var departed: bool = ui.campaign.ferry.canal.riding or (not at_start and field.s.flags.has("moored"))
 		local = Stage.hint(progress, departed)
-	return local + " · 东征"
+	return local + (" · 江东已定" if progress.has("06") else " · 东征")
 
 
 func arrived(code: String):
@@ -240,16 +267,16 @@ func challenge_gate(key: String):
 	if key == "01":
 		lure()
 		return
-	# 取得印样可以直接交鲁肃辨认，冀州核印仍是可走的旧路线。
+	# 军议以两路军情或旧通行印为凭。江夏开城不等于已经查过当年的渡簿。
 	if key == "03" and (progress.has("seal") or progress.has("copy") or (progress.has("01") and progress.has("02"))):
-		var proof := "连木牌都找到了……"
+		var proof := "夷陵已失，南郡的伏兵也散了。肃听说，汉军入城，未取民间一斗米。"
 		if progress.has("copy"):
-			proof = "冀州那张放行牒……"
+			proof = "这是当年孙刘两家通粮的关牒。冀州竟还存着一份！"
 		elif progress.has("seal"):
-			proof = "这印样正是孙家的私印。"
+			proof = "这印角缺了一点。不错，当年两家互通粮米，用的正是这方印。"
 		speak(
-			[["鲁肃", proof + "西门那夜的事，终究瞒不住。"], ["诸葛亮", "子敬，若想保住这本值宿簿，先把城门打开。"]],
-			func(): ask("独自赴席，请鲁肃开城？", _banquet, func(): challenge("03"))
+			[["鲁肃", proof], ["鲁肃", "若肯单身赴会，\n同肃议定一事，便开江夏。"]],
+			func(): ask("单刀赴会，与鲁肃议和？", _banquet, func(): challenge("03"))
 		)
 		return
 	var c := chapter(key)
@@ -258,9 +285,12 @@ func challenge_gate(key: String):
 
 func _banquet():
 	var rows := [
-		["关羽在场 · 关羽", "子敬，某只带一口刀。把簿子拿来吧。"],
-		["关羽不在 · 诸葛亮", "子敬，酒已温好。簿子呢？"],
-		["鲁肃", "在壶底下。弓手出西门用的是二公子的印。我这就开城。"]
+		["关羽在场 · 关羽", "子敬，请我吃酒，\n却先叫弓手上城，\n莫非怕关某这把刀？"],
+		["关羽不在 · 诸葛亮", "子敬，亮独自来了。\n城头那些弓手，可以撤了吧？"],
+		["鲁肃", "城中有三千户人家，\n粮只够吃两日。若开了城，\n军粮、民粮，先发哪一份？"],
+		["关羽在场 · 关羽", "关某渡江时已吩咐过，\n先卸百姓的米。你看江边！"],
+		["关羽不在 · 诸葛亮", "子敬不妨推窗一望。头几船米，\n早已卸在百姓的渡头了。"],
+		["鲁肃", "好！开城！这杯酒，肃敬诸位。\n往后在柴桑相见，肃决不拔刀。"]
 	]
 	progress["03"] = true
 	progress.banquet = true
@@ -273,15 +303,15 @@ func lure():
 		lu.face = -host.facing[0]
 	var rows: Array = chapter("01").intro.duplicate()
 	if progress.has("05"):
-		rows = [["陆逊", "要找船家那半块木牌？随我进城拿。"]]
+		rows = [["陆逊", "柴桑城门虽开，\n夷陵尚在我手。\n丞相可敢入城？"]]
 	if town.can_pray():
-		rows.append(["诸葛亮", "南街的柴垛浇过油。待我用六甲天书求一场雨。"])
+		rows.append(["诸葛亮", "南街的柴垛浇过油。\n待我用六甲天书求一场雨。"])
 		speak(rows, func(): ask("求雨后追击陆逊？", town.flood.bind(true, chase_lu), func(): quote(chapter("01").no)))
 		return
 	if progress.water != Stage.Water.FLOODED:
-		var warning := "水船到了，还得去东南开闸。" if progress.water == Stage.Water.BOATS else "可去南郡借水船，在夷陵东南开闸。"
+		var warning := "水船到了，还得去东南开闸。" if progress.water == Stage.Water.BOATS else "可去南郡借水船，\n在夷陵东南开闸。"
 		rows.append(["军士", "南街有油！" + warning])
-	speak(rows, func(): ask("随陆逊追入城中？", chase_lu, func(): quote(chapter("01").no)))
+	speak(rows, func(): ask("追陆逊进夷陵？", chase_lu, func(): quote(chapter("01").no)))
 
 
 func chase_lu():
@@ -491,15 +521,20 @@ func opening_lines() -> Array:
 	if wave == "05" and (Stage.convoy(progress) or progress.has("WL")):
 		lines = [["周泰", "援军没到？那就由我们守门！"]]
 	if wave == "02" and progress.has("CC"):
-		lines = [["吕蒙", "丁奉还没到？咱们先动手！"]]
+		lines = [["吕蒙", "丁奉的马队还没到？\n等不得了，先夺渡口！"]]
 	if drum_raid:
 		lines = [["韩当", "鼓船被截，火船还没解缆！"], ["黄盖", "来不及了，快回船迎敌！"]]
 	if wave == "06" and (progress.has("banquet") or Stage.convoy(progress)):
-		lines = lines.duplicate()
+		var relief := []
 		if progress.has("banquet"):
-			lines.push_front(["鲁肃", "那天在江夏，我已答应不再动刀。"])
+			relief.append(["鲁肃", "臣在江夏许过诺。\n今日，臣不能拔刀。"])
 		if Stage.convoy(progress):
-			lines.push_front(["陆逊", "粮车后面跟着的是百姓。臣要去守西市。"])
+			relief.append(["陆逊", "西市百姓都聚在粮车旁。\n臣要去护住他们，请主公恕罪。"])
+		var oath := "我护送粮车，是为江东百姓。\n今日护卫主公，\n也是我太史慈的本分！"
+		relief.append(["太史慈", oath if progress.has("JS") else "主公，太史慈在此！\n末将愿接防！"])
+		if progress.has("banquet") and Stage.convoy(progress):
+			relief.append(["黄盖", "还有老夫！\n只要这双手使得动鞭，\n便轮不到旁人替我上阵。"])
+		lines = relief + lines
 	return _dialogue_pages(lines)
 
 
@@ -536,37 +571,48 @@ func battle_result():
 		if wave == "05":
 			rows = rows.duplicate()
 			if Stage.convoy(progress):
-				rows.append(["军士", "粮车已进西市。陆逊带兵卸粮去了，守殿的少了一军！"])
+				rows.append(["军士", "粮车进西市了！\n陆逊留下护粮，\n太史慈已带宿卫回宫。"])
 			else:
-				var news := "粮车被截在东村西口了！" if progress.has("ST") else "城东村的粮车还没到。"
-				rows.append(["军士", news + "先去护粮，或直接入殿？"])
+				var news := "太史慈把粮车截在东村西口了！" if progress.has("ST") else "城东村的三百辆粮车还没到。"
+				rows.append(["军士", news + "可先出南门往东接应。"])
 		if drum_raid:
 			rows = [["黄盖", "一声鼓都没敲响……撤！"], ["军士", "前头便是柴桑渡。"]]
-		if wave == "03" and not voyage.blockade():
-			rows = rows.slice(0, 1)
+		if wave == "03":
+			if not voyage.blockade():
+				rows = rows.slice(0, 1)
+			if progress.has("inquest") and not progress.has("verified"):
+				rows = rows + [["鲁肃", "哪一夜渡了什么人，\n府中主簿都有记载。"]]
 		if wave == "CC" and progress.has("02"):
-			rows = [["驿卒", "驿马都追回来了，明早就能送信。"]]
+			rows = [["驿卒", "驿马都追回来了，\n明早就能送信。"]]
 		if wave == "WL" and progress.has("05"):
-			rows = [["甘宁", "城门丢了，粮船也保不住了。撤！"], ["军士", "粮船都回长沙了。"]]
+			rows = [["甘宁", "城门丢了，粮船也丢了。\n弟兄们，撤！"], ["军士", "粮船都回长沙了。"]]
 		if wave == "02":
 			if progress.has("05"):
-				rows = [["吕蒙", "你已救走船家，搜捕的军令也就作废了。"], ["老妪", "家里的船头刻着个寿字。我愿上殿作证！"]]
+				rows = [["吕蒙", "柴桑已破，\n再守南郡也是无益。收兵！"], ["老妪", "我儿托人报了平安！\n将军，临走请到我这儿来一趟。"]]
 			elif progress.has("04"):
-				rows = [["吕蒙", "父子俩已押往柴桑，周泰守着。"], ["老妪", "过了江，救救我家那两口人吧！"]]
+				rows = rows.slice(0, 2)
 		if wave == "02" and progress.has("alarm"):
-			rows = [["烽卒", "旗一升，白衣人就被堵在街上了。"]] + rows
+			rows = [["烽卒", "我这边一起烽火，\n他们就被堵在街上了。"]] + rows
 		if wave == "01":
 			rows = rows.duplicate(true)
-			if progress.has("02") or progress.has("05"):
-				rows[-1][1] = "船家的事你已知晓。木牌交给你了。"
+			if progress.has("05"):
+				rows[0][1] = "全军退回行宫，听候吴侯调遣！"
+			if progress.has("inquest"):
+				rows.append(["军士", "箱里有半片西门渡牌。\n跟南郡婆婆交给咱们的，\n正好合成一片！"])
 			if progress.water == Stage.Water.FLOODED:
-				rows.push_front(["樵夫", "水把火挡住了，房子都还在！"])
+				rows[0][1] = "柴垛烧不着，此地难守。\n全军后退！"
+				rows.push_front(["樵夫", "街口那几间屋子都保住了！快让乡亲们回来吧！"])
 	else:
 		var line: String = script(wave).get("loss", chapter(wave).loss)
 		if wave == "01" and progress.water == Stage.Water.FLOODED:
-			line = "军士｜南街的柴还是湿的。休整好了再去城东。"
-		if wave == "06" and Stage.convoy(progress) and progress.has("banquet"):
-			line = "军士｜孙权身边只剩两员大将。整顿兵马，再来！"
+			line = "军士｜南街的柴还是湿的。\n休整好了再去城东。"
+		if wave == "06":
+			if progress.has("banquet") and Stage.convoy(progress):
+				line = "军士｜黄盖能用金仙计，\n太史慈还会解策。\n先断他们的接应！"
+			elif progress.has("banquet") or Stage.convoy(progress):
+				line = "军士｜太史慈已回殿护驾。\n他若不倒，\n我军的免策也保不准会被解开。"
+			else:
+				line = "军士｜鲁肃会用金仙计。\n若把粮车送进西市，\n还能调开陆逊。"
 		rows = [[line.get_slice("｜", 0), line.get_slice("｜", 1)]]
 	field.show_battle_lines("victory" if win else "loss", _dialogue_pages(rows), field.show_result)
 

@@ -88,10 +88,10 @@ func talk(id: int) -> bool:
 			continue
 		if returning and not Stage.convoy(progress):
 			var lines := {
-				156: "兵撤了。今早才有车敢过夹石。",
-				158: "两军都收了旗。小路上能听见鸟叫了。",
-				159: "粥棚开了，村里各家都凑了些米。",
-				161: "我去山上看过，夹石道的路障已经拆了。"
+				156: "守道的军士散了。\n头一个过夹石的，\n是个推着独轮车卖豆腐的老汉。",
+				158: "再不用摸黑翻山送军令了。明儿我想领娘走一回大路。",
+				159: "官仓刚开时，人人都拿着口袋去排队。我家只有这只锅，倒是县里借去熬粥了。",
+				161: "夹石道口那些拦路的木头，拆下来正好修桥。"
 			}
 			wu.speak([[p.who, lines[id]]])
 		elif returning:
@@ -105,7 +105,7 @@ func talk(id: int) -> bool:
 		elif id == SCOUT:
 			_scout(p)
 		elif id == 159 and progress.has("oath"):
-			wu.quote("村妇｜周太守往村东青瓦屋去了。屋后藏着好些人呢！")
+			wu.quote("村妇｜周太守往村东青瓦屋去了。怪事，那屋子早就没人住了，后面怎会有马叫？")
 		else:
 			wu.speak([[p.who, p.again if wu.town.visited.has(id) else p.line]])
 		wu.town.visited[id] = true
@@ -127,9 +127,9 @@ func _carter(p: Dictionary):
 		Stage.Intel.TIP:
 			wu.speak([[p.who, p.again]])
 		Stage.Intel.ORDER:
-			wu.quote("老车夫｜把木牍送给村东头那位军爷，别叫车队进了死胡同！")
+			wu.quote("老车夫｜木牍上的字我不认得。\n村东青瓦屋旁那位斥候，\n他认得！")
 		Stage.Intel.SENT:
-			wu.quote("老车夫｜方才一个年轻军爷从这儿跑过去，一转眼就翻过了山梁。")
+			wu.quote("老车夫｜你看山头，\n方才过去那人跑得好快！\n咱们也该把芦苇装上车了。")
 
 
 # 车夫只提供方向。先查井沿或先听提示都能拿到同一份军令。
@@ -140,7 +140,7 @@ func investigate() -> bool:
 		Stage.Intel.NONE, Stage.Intel.TIP:
 			wu.speak(script_data.find, func(): progress.intel = Stage.Intel.ORDER)
 		_:
-			wu.quote("旁白｜石片下已经空了。")
+			wu.quote("旁白｜掀开井沿的石片，底下空了。")
 	return true
 
 
@@ -150,7 +150,7 @@ func _scout(p: Dictionary):
 		return
 	wu.speak(
 		script_data.scout,
-		func(): wu.ask("交出「夹石军令」？", _dispatch, func(): wu.quote("斥候｜小人就在这儿。趁车队还没停下，随时能走。"))
+		func(): wu.ask("交出「夹石军令」？", _dispatch, func(): wu.quote("斥候｜是，小人等候将令。\n车到青瓦屋前就来不及了。"))
 	)
 
 

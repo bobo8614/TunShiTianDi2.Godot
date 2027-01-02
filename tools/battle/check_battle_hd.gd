@@ -436,7 +436,9 @@ func run():
 	for arg in args:
 		if arg.begins_with("--output="):
 			out_dir = arg.trim_prefix("--output=")
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out_dir))
+	if not await preload("res://tools/support/full_hd_capture.gd").prepare(root, out_dir):
+		quit(1)
+		return
 	AudioServer.set_bus_mute(0, true)
 	app = load("res://game/main.tscn").instantiate()
 	app.get_node("Music").settings_path = ""

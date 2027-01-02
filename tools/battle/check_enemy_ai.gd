@@ -2,6 +2,7 @@ extends SceneTree
 ## 用真实武将和计策表验证敌军的决策、资源限制与结算边界。
 const Army = preload("res://game/state/army.gd")
 const Battle = preload("res://game/battle/battle.gd")
+const Guide = preload("res://game/battle/strategy_guide.gd")
 var party := Army.new()
 var b := Battle.new()
 var checks := 0
@@ -78,7 +79,7 @@ func adaptive_order(u: Dictionary):
 		if k <= 15 or k == 47:
 			check(targets.all(func(t): return not t.status.has(46)), "avoid reflection")
 		if k == 35:
-			check(v.id not in b.jp.noKill, "assassination immunity")
+			check(not b.assassination_immune(v.id, v.side), "assassination immunity")
 
 
 func patrol_order(u: Dictionary):
@@ -443,6 +444,26 @@ func countermeasures():
 	check(ai.score > 0, "exhausted ally cannot dispel")
 
 
+func assassination_sides():
+	setup(123, 6)
+	var probe := PatrolProbe.new()
+	probe.difficulty = Battle.Difficulty.EXPERT
+	probe.start(party, 123, 0)
+	var caster: Dictionary = probe.sides[1][0]
+	var ai := Battle.EnemyAI.new()
+	ai.choose(probe, caster)
+	# 同一编号、同一掷骰，只有作为敌将时才免疫。张鲁也可通过书信入队。
+	for id in [78, 119, 135, 177, 187, 246, 247]:
+		var enemy := probe.unit(id, 1, 0)
+		var ally := enemy.duplicate()
+		ally.side = 0
+		check(not probe.succeeds(probe.sides[0][4], enemy, 35), "enemy immunity " + enemy.title)
+		check(probe.succeeds(caster, ally, 35), "ally can be assassinated " + ally.title)
+		check(ai.chance(ally, 35) > 0., "AI can target " + ally.title)
+		check(Guide.preview(probe, caster, 35, ally).value > 0., "ally preview " + ally.title)
+		check(Guide.preview(probe, probe.sides[0][4], 35, enemy).value == 0., "enemy preview " + enemy.title)
+
+
 func _initialize():
 	party.db = Army.integers(preload("res://data/system.json").data.duplicate(true))
 	b.difficulty = Battle.Difficulty.EXPERT
@@ -454,6 +475,7 @@ func _initialize():
 	focus_and_retarget()
 	tactics()
 	countermeasures()
+	assassination_sides()
 	print(
 		"ENEMY AI ",
 		checks,

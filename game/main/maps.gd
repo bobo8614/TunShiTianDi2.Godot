@@ -889,8 +889,21 @@ func _draw_story_objects(code: String, use_stage: bool, origin: Vector2, scale_f
 		_display_sluice_door(code, use_stage, origin, scale_factor)
 
 
-# 日版 $6A078、$6A081 两个驻场对象，原画上下相接。门锁和放水是两个独立事件。
+# 日版 $6A078、$6A081 上下拼成一扇格门。逐色换成河坝民居的木色、暗线和铜饰。
+static func _sluice_panel(strip: Image) -> Image:
+	const WOOD := {0x000000ff: Color("2a1622"), 0xffd1c7ff: Color("873529"), 0xf7b400ff: Color("d6883d")}
+	var panel := strip.get_region(Rect2i(0, 4, 16, 16))
+	for y in panel.get_height():
+		for x in panel.get_width():
+			var color := panel.get_pixel(x, y)
+			panel.set_pixel(x, y, WOOD.get(color.to_rgba32(), color))
+	panel.generate_mipmaps()
+	return panel
+
+
+# 门锁和放水是两个独立事件。只给水闸房叠门，不能覆盖同图共用 4F 号门洞的民居。
 func _display_sluice_door(code: String, use_stage: bool, origin: Vector2, scale_factor: float):
+	const SILL := Vector2(41.5, 21.)
 	var locked := false
 	if code == "57" and front.campaign.step >= 0 and not overview and not layer_view:
 		var flags: Dictionary = front.field.s.flags
@@ -901,19 +914,31 @@ func _display_sluice_door(code: String, use_stage: bool, origin: Vector2, scale_
 		return
 	if not sluice_door:
 		sluice_door = Sprite2D.new()
-		sluice_door.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		sluice_door.texture = ImageTexture.create_from_image(preload("res://assets/world/sluice.png"))
-		sluice_door.region_enabled = true
-		sluice_door.region_rect = Rect2(0, 4, 16, 16)
+		sluice_door.texture = ImageTexture.create_from_image(_sluice_panel(preload("res://assets/world/sluice.png")))
+		sluice_door.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		var surface := paper.make_material(MobileSurface.OPEN_PROPS)
+		surface.set_shader_parameter("kind", PaperStage.MATERIALS["house"])
+		surface.set_shader_parameter("board", true)
+		surface.set_shader_parameter("foot", SILL)
+		surface.set_shader_parameter("dims", Vector2.ONE)
+		sluice_door.material = surface
 		add_world(sluice_door)
 	sluice_door.show()
-	var at := Vector2(41.5, 20.5)
-	if use_stage:
-		sluice_door.position = paper.project(at)
-		sluice_door.scale = Vector2.ONE * paper.ratio(at) / 16.
-		sluice_door.z_index = paper.order(at.y + .5) + 47
+	var wood: ShaderMaterial = sluice_door.material
+	if use_stage or not unlit:
+		paper.common(wood)
+		wood.set_shader_parameter("eye_depth", SILL.y - paper.eye.y)
 	else:
-		sluice_door.position = (origin + at * 16. * scale_factor).round()
+		wood.set_shader_parameter("fx", 0.)
+		wood.set_shader_parameter("evening", 0.)
+	if use_stage:
+		# 房屋立面以墙脚为基准。投影门槛后向上半格，转动镜头时不滑到路面。
+		var span := paper.ratio(SILL)
+		sluice_door.position = paper.project(SILL) - Vector2.DOWN * span * .5
+		sluice_door.scale = Vector2.ONE * span / 16.
+		sluice_door.z_index = paper.order(SILL.y) + 1
+	else:
+		sluice_door.position = (origin + (SILL - Vector2.DOWN * .5) * 16. * scale_factor).round()
 		sluice_door.scale = Vector2.ONE * scale_factor
 		sluice_door.z_index = 1
 
