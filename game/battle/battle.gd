@@ -23,6 +23,7 @@ const Progress = preload("res://game/story/story_progress.gd")
 const RANDOM_ENCOUNTER := -1
 var patrol_area: Dictionary = {}
 const CITY_TERRAIN := 6
+const CONTROL_SPELLS := [38, 39, 41, 42] # 叛离、缚杀、嘲骂、伪退
 var difficulty := Difficulty.EASY
 # 仅用于原卡核对，仍控制战报时序和额外掉落。玩家选择难度不改这个开关。
 var jp_orders := (
@@ -46,6 +47,7 @@ var initiative_bonus := false
 var jieting_steps := 0
 var terrain := 0
 var city_siege := false
+var _wave_no_control := false
 var ended := ""
 var changes := {}
 # 策略动画的受击脚位快照：paint 每帧写入，供演出核验读取。
@@ -182,15 +184,17 @@ func start(party: Army, group: int, land: int, area: Dictionary = {}, wave: Dict
 	# 固定战可以换背景，追加战役可直接指定地形条件。提示按开战地图区分。
 	on_world_map = wave.is_empty() and area.get("site", 0) == 0
 	_reset_battle(party, group, land)
+	# 东征各战共用战号，禁计随本场编组装入，不能写入原卡的战号表。
+	_wave_no_control = wave.get("no_control", false)
 	# 追加战役只提供本场的敌将、阵形和环境。城防不能改动下一场共用的底表。
-	if wave.has("siege"):
+	if wave.get("city_siege", false):
 		city_siege = true
 		terrain = CITY_TERRAIN
-	# 殿内禁军和有准备的伏兵也有防守倍率，不改变其实际地形或攻城演出。
-	if wave.has("siege") or wave.has("defense"):
+	# 城防百分比换算成原卡的物伤倍率。水战、伏兵和殿战不改变地形或攻城演出。
+	if wave.has("fortification_pct"):
 		rules = rules.duplicate()
 		rules.siege = rules.siege.duplicate()
-		rules.siege[group] = rules.siege[wave.siege if city_siege else wave.defense]
+		rules.siege[group] = (100 - int(wave.fortification_pct)) * 256 / 100
 	if wave.has("fire"):
 		scripted_fire = wave.fire
 		field_fire = true
@@ -463,6 +467,8 @@ func check_formation(side: int):
 
 
 func eligible(spell_id: int, side := 0) -> bool:
+	if wave_blocks_spell(spell_id):
+		return false
 	var kind: int = army.spell(spell_id).kind
 	if kind == 0:
 		return not near_water
@@ -795,9 +801,13 @@ func strike(
 	)
 
 
-# 战役固定限制，选择计策时只提示。是否命中仍在实际出手时判定。
+func wave_blocks_spell(spell_id: int) -> bool:
+	return _wave_no_control and spell_id in CONTROL_SPELLS
+
+
+# 原卡按固定战号判定，追加战役还能在下令前禁用同一组计策。
 func battle_blocks_spell(spell_id: int) -> bool:
-	return fixed in jp.noSpell or (spell_id in [38, 39, 41, 42] and fixed in jp.noControl)
+	return wave_blocks_spell(spell_id) or fixed in jp.noSpell or (spell_id in CONTROL_SPELLS and fixed in jp.noControl)
 
 
 # 日版 $B732–$B875。返回 16 个随机取值中的阈值，半数拦截和暗杀追加判定分开处理。
@@ -971,6 +981,12 @@ func magic(
 	spell_reflections = 0
 	group_spell = null
 	cue = 0
+	# 兵法书可能抽到叛离、缚杀。禁用时不重抽，也不进入耗点、掷骰或状态结算。
+	if wave_blocks_spell(spell_id):
+		spell_gate = Stratagems.Gate.INVALID
+		spell_target = target
+		victim = target
+		return "此战禁用" + army.spell(spell_id).name
 	var targets: Array = []
 	if target.get("all", false):
 		targets = live(target.side)

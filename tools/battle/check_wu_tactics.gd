@@ -1,6 +1,14 @@
 extends "res://tools/support/wu_journey.gd"
 ## 固定战的实际编组、谋略消耗及出手。剧情战只用战场上的状态，不读尚未执行的我方计划。
 const Allowed := [5, 20, 25, 30, 31, 32, 33, 34, 35, 36, 37, 38, 48, 50]
+const Guide = preload("res://game/battle/strategy_guide.gd")
+const PALACE_BANS := [38, 39, 41, 42]
+# 我方物攻在城防这一步保留的倍率，分母 256。两列分别为调整前、调整后。
+const WALLS := {
+	"01": [204, 192], "02": [179, 153], "03": [153, 128], "04": [179, 153],
+	"05": [128, 102], "ST": [153, 128], "JS": [179, 153], "06": [102, 76],
+	"07A": [179, 153], "07B": [102, 76], "CC": [204, 179], "WL": [179, 153]
+}
 var fight
 
 
@@ -10,6 +18,7 @@ func run():
 	fight = field.fight
 	check_waves()
 	check_palace()
+	check_defenses()
 	check_sorcery()
 	check_wards()
 	finish()
@@ -66,12 +75,87 @@ func check_palace():
 		check(names.has("su") == (not (support & 1)) and names.has("lu") == (not (support & 2)), "都督按承诺离场")
 		check(names.has("ci") == (support != 0) and names.has("huang") == (support == 3), "宿卫依次补入")
 		check(fight.sides[1].any(func(u): return 20 in u.enemyMagic), "换防后仍有人能用金仙计")
+		check(fight.rules.siege[fight.fixed] == WALLS["06"][1], "四种守殿编组同等城防")
+		for unit in fight.sides[1]:
+			check(not PALACE_BANS.any(func(k): return k in unit.enemyMagic), "禁招不占计策格 " + unit.title)
+		for k in PALACE_BANS:
+			check(fight.battle_blocks_spell(k), "换防仍禁用 " + field.army.spell(k).name)
 		check_dispellers("守殿换防 " + str(support))
 		var speech := ""
 		for part in wu.opening_lines():
 			speech += part.speaker[0]
 		check(("太史慈" in speech) == names.has("ci") and ("黄盖" in speech) == names.has("huang"), "援将开场")
 	field.s.flags.wu = original
+
+
+func check_defenses():
+	var original: Array = field.army.db.rules.siege.duplicate()
+	for key in Stage.WAVES:
+		deploy(key, 2)
+		var group: int = fight.fixed
+		var striker: Dictionary = fight.sides[0][0]
+		var guard: Dictionary = fight.sides[1][0]
+		check(fight.city_siege == (key in ["03", "05"]), "保留原战场 " + key)
+		check(fight.rules.siege[group] == WALLS[key][1], "城防倍率 " + key)
+		var hit: int = fight.physical(striker, guard, 14, 0)
+		var counter: int = fight.physical(guard, striker, 14, 0)
+		var skill := 10 if fight.near_water else 5
+		var magic: int = fight.spell_damage(striker, skill, 8, 1, guard.hp)
+		fight.rules.siege[group] = WALLS[key][0]
+		check(hit < fight.physical(striker, guard, 14, 0), "我军物攻减伤 " + key)
+		check(counter == fight.physical(guard, striker, 14, 0), "不改变敌军物攻 " + key)
+		check(magic == fight.spell_damage(striker, skill, 8, 1, guard.hp), "不改变伤害计 " + key)
+		fight.rules.siege[group] = WALLS[key][1]
+		for k in PALACE_BANS:
+			check(fight.battle_blocks_spell(k) == (key == "06"), "禁计只在行宫 " + key)
+		if key != "06":
+			fight.magic(striker, guard, 41, true)
+			check(fight.physical(striker, guard, 14, 0) > hit, "嘲骂仍能破单将城防 " + key)
+			guard.status.erase(41)
+			fight.magic(striker, {}, 42, true)
+			check(fight.physical(striker, guard, 14, 0) > hit, "伪退仍能破城防 " + key)
+	check(field.army.db.rules.siege == original, "原卡城防表不变")
+	for level in 3:
+		deploy("06", level)
+		check_palace_bans()
+		deploy("05", level)
+		for k in PALACE_BANS:
+			check(fight.eligible(k) and not fight.battle_blocks_spell(k), "离开殿战解除禁用")
+		fight.start(field.army, 26, 0)
+		check(not fight.battle_blocks_spell(42) and fight.rules.siege == original, "不影响前六章")
+
+
+func check_palace_bans():
+	var hero: Dictionary = fight.sides[0][0]
+	var lord: Dictionary = fight.sides[1][0]
+	field.battle_root()
+	field.spell_book("计策", PALACE_BANS)
+	var tp: int = fight.available_tp()
+	var sp: int = lord.sp
+	for k in PALACE_BANS:
+		var name: String = field.army.spell(k).name
+		field.current.pos = PALACE_BANS.find(k)
+		check(not fight.eligible(k) and not fight.eligible(k, 1), "双方禁用 " + name)
+		check(Guide.summary(fight, hero, k).why == "此战禁用", "菜单显示禁用 " + name)
+		check(Guide.preview(fight, hero, k, lord).value == 0., "禁计成功率 " + name)
+		check(fight.hit_threshold(k, 255, 1, 5, 0) == 0, "智力与阵形不能绕过 " + name)
+		field.current.ok.call(field.current.pos)
+		check(page() == "spell" and field.info == "此战禁用" and fight.plans.is_empty(), "不下令 " + name)
+		fight.magic(hero, lord, k)
+		check(not fight.spell_success, "我方禁用 " + name)
+		fight.magic(lord, hero, k)
+		check(not fight.spell_success, "敌方禁用 " + name)
+	field.pages.clear()
+	for roll in [0, 1]:
+		fight._clear_action()
+		fight.actor = hero
+		fight.Items.begin(fight, hero, fight.Items.MANUAL, roll)
+		check(not fight.spell_success and lord.status.is_empty(), "兵法书不能绕过禁计")
+	check(fight.available_tp() == tp and lord.sp == sp, "禁计不耗点")
+	check(hero.status.is_empty() and lord.status.is_empty(), "不施加单体状态")
+	check(not fight.buffs[0].has(42) and not fight.buffs[1].has(42), "双方不失去城防")
+	for k in [5, 20, 30, 33, 34, 35, 36, 37, 48, 52]:
+		check(not fight.battle_blocks_spell(k), "其他计策仍正常 " + str(k))
 
 
 func check_sorcery():

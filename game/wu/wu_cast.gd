@@ -152,15 +152,17 @@ static func _draw_magic(fight, groups: Array, rng: RandomNumberGenerator):
 func deploy(fight, party, key: String, absent := []):
 	var wave: Dictionary = waves[key]
 	var setup := {
-		"units": [], "form": wave.form, "near_water": wave.near_water, "near_trees": wave.near_trees
+		"units": [],
+		"form": wave.form,
+		"near_water": wave.near_water,
+		"near_trees": wave.near_trees,
+		"city_siege": wave.get("city_siege", false),
+		"fortification_pct": wave.fortification_pct,
+		"no_control": wave.get("no_control", false),
 	}
 	# 夷陵没有事先引水时，使用葫芦谷的逐人火攻档。破火后连火场都不装载。
 	if key == "01" and party.state.flags.get("wu", {}).get("water", 0) != Stage.Water.FLOODED:
 		setup.fire = 0x70
-	if wave.has("siege"):
-		setup.siege = wave.siege
-	elif wave.has("defense"):
-		setup.defense = wave.defense
 	# 宫殿有宿卫接防，城门与南郡的截援仍然减少守军。补位保持阵中的原席次。
 	var reserves: Array = wave.get("reserves", [])
 	var called := 0

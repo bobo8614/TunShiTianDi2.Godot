@@ -35,6 +35,8 @@ const TERRAIN_RULES := ["两格内有水不能用火", "两格内需有水域", 
 
 # 列表、选人和按确认共用同一顺序。免策、静寂等出手时才判定的效果不能在这里拦截。
 static func order_notice(b, k: int, side := 0) -> String:
+	if b.wave_blocks_spell(k):
+		return "此战禁用"
 	if side == 0:
 		var notice: String = b.formation_notice(k)
 		if notice:
